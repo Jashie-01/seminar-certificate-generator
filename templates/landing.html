@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block hero %}<section class="hero"><div><h1>Your seminar certificates, all in one place</h1>
+<p>Join free seminars, download your certificates anytime, and share a code that proves they are real.</p>
+<a class="btn" href="/register">Create your account</a> <a class="btn line" href="/verify">Verify a certificate</a></div><img src="/static/logo.png" alt="SertiPy seal"></section>{% endblock %}
+{% block content %}
+<h2>How to get your certificate</h2><ol class="steps">
+<li class="box"><h3>Create an account</h3>Do this before the seminar, and give the organizer the same email.</li>
+<li class="box"><h3>Attend the seminar</h3>The organizer issues certificates to everyone on the attendance list.</li>
+<li class="box"><h3>Download and share</h3>Get your PDF from your dashboard. Each one has a unique code and QR.</li></ol>
+<section class="box" id="about"><h2>About SertiPy</h2><p>SertiPy replaces certificates typed and emailed one by one. You get yours as a PDF, and schools or employers can check its code in seconds. It was built as an ELEC4 Python case study project.</p></section>
+<section class="box" id="contact"><h2>Contact us</h2><p>Missing a certificate or found a wrong name? Email us with the seminar title and the email you gave the organizer.</p>
+{% set mail = config.CONTACT_EMAIL %}<a class="btn" href="mailto:{{ mail }}">{{ mail }}</a></section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+{% set new = view=='register' %}
+<form class="box auth" method="post" action="/{{ view }}">{{ csrf() }}<img src="/static/logo.png" alt="">
+<h1>{{ 'Create your account' if new else 'Welcome back' }}</h1><p>{{ 'Use the email you give your seminar organizer.' if new else 'Log in to see your certificates.' }}</p>
+{% if new %}<label for="name">Full name</label><input id="name" name="name" autocomplete="name" placeholder="Juan dela Cruz" required><small>This is how it can appear on your certificate.</small>
+<label for="sid">Student or member ID (optional)</label><input id="sid" name="student_id" placeholder="2023-0412">
+<label for="college">College or organization (optional)</label><input id="college" name="college" autocomplete="organization">{% endif %}
+<label for="email">Email</label><input id="email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required>
+<label for="pw">Password</label><div class="pw"><input id="pw" type="password" name="password" autocomplete="{{ 'new-password' if new else 'current-password' }}" {% if new %}minlength="8"{% endif %} required>
+<button type="button" id="eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M4 4l16 16" visibility="hidden"/></svg></button></div>
+{% if new %}<small>At least 8 characters.</small>{% endif %}
+<button class="full">{{ 'Create account' if new else 'Log in' }}</button>
+<p>{% if new %}Already have an account? <a href="/login">Log in</a>{% else %}New here? <a href="/register">Create an account</a>{% endif %}</p></form>
+<script src="/static/js/password.js"></script>
+{% endblock %}
