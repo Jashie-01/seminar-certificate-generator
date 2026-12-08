@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/import" enctype="multipart/form-data">{{ csrf() }}<div class="two">
+<section class="box"><h2>1. Upload attendee CSV</h2><label id="drop">Drop your CSV here, or browse<br><small>Columns: name, email, student_id, organization. Max 1 MB</small><input id="file" type="file" name="file" accept=".csv" required></label><p id="info">No file selected</p></section>
+<section class="box"><h2>2. Certificate template</h2><select name="seminar_id" id="event">{% for s in seminars %}<option value="{{ s.id }}">{{ s.title }}</option>{% endfor %}</select>
+<div class="cert"><b>CERTIFICATE OF PARTICIPATION</b><strong>{participant_name}</strong><span id="live"></span></div>
+<textarea name="template" id="tpl" maxlength="300">for actively participating in {event_title}, held on {event_date}</textarea>
+{% for t in ['participant_name','email','event_title','event_date','certificate_code'] %}<button type="button" class="tag">{{ '{' ~ t ~ '}' }}</button>{% endfor %}</section></div>
+<section class="box"><h2>3. Batch PDF generation and delivery</h2><p id="sum">Upload a file to see attendee and invalid row counts.</p><label><input type="checkbox" name="sandbox" checked> Sandbox email delivery (no real emails)</label>
+<button>Generate certificates and send</button> <button type="button" class="ghost" onclick="open('/admin/preview?seminar_id='+event_.value)">Preview sample PDF</button><progress id="bar" value="0" max="100"></progress></section></form>
+<script src="/static/js/upload.js"></script>
+{% include "admin/_delivery.html" %}
+{% endblock %}

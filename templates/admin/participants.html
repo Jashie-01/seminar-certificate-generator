@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="box scroll"><h2>Participants</h2><p><a href="/admin/generator">Upload a CSV</a></p><table><tr><th>Name</th><th>Email</th><th>ID</th><th>Organization</th><th>Actions</th></tr>
+{% for p in people %}<tr><td>{{ p.name }}</td><td>{{ p.email }}</td><td>{{ p.student_id }}</td><td>{{ p.college }}</td><td><details><summary>Edit</summary>
+<form method="post" action="/participants/{{ p.id }}/edit"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input name="name" aria-label="Name" value="{{ p.name }}" required><input type="email" name="email" aria-label="Email" value="{{ p.email }}" required><input name="student_id" aria-label="ID" value="{{ p.student_id }}"><input name="college" aria-label="Organization" value="{{ p.college }}"><button>Save changes</button></form></details>
+<form method="post" action="/participants/{{ p.id }}/delete" onsubmit="return confirm('Delete this record and its certificates?')"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">Delete</button></form></td></tr>{% endfor %}</table></section>
+{% endblock %}

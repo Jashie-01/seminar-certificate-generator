@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SertiPy</title><link rel="icon" type="image/png" href="/static/logo.png"><link rel="stylesheet" href="/static/style.css"></head>
+{% set adm = g.user and g.user.role=='admin' %}<body class="{{ 'admin' if adm }}">
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+<header><a class="brand" href="/"><img src="/static/logo.png" alt="">SertiPy · {{ 'Admin Workspace' if adm else 'Seminar Portal' }}</a>
+{% if g.user %}<details><summary>{{ g.user.name }} · {{ g.user.role|title }}</summary><form method="post" action="/logout">{{ csrf() }}<button>Log out</button></form></details>{% else %}<div class="links"><a href="/#about">About</a><a href="/#contact">Contact</a><a href="/verify">Verify a certificate</a><a class="btn" href="/login">Log in</a></div>{% endif %}</header>
+{% if g.user %}<nav>{% set links = [('/admin/events','Events & Templates'),('/admin/participants','Participants'),('/admin/generator','Batch Generator'),('/admin/logs','Delivery Logs'),('/verify','Verification Lookup'),('/admin/pipeline','System Pipeline')] if adm else [('/','Dashboard'),('/#certs','My Certificates'),('/verify','Verify Code'),('/events','Events')] %}
+{% for url,label in links %}<a href="{{ url }}" {% if url==request.path %}class="on"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}
+{% block hero %}{% endblock %}
+<main>{% block content %}{% endblock %}</main><footer>SertiPy · Free seminar certificates</footer>{% block scripts %}{% endblock %}</body></html>

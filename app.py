@@ -1,0 +1,42 @@
+"""SertiPy web app."""
+import os, secrets
+from flask import Flask, abort, g, request, session
+from dotenv import load_dotenv
+from db import connect
+from scripts.seed import seed
+from routes import admin, api, auth, participant
+
+load_dotenv()
+
+def create_app(db_path="sertipy.db", testing=False):
+    app = Flask(__name__)
+    app.config.update(SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32), TESTING=testing,
+                      SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=1_000_000,
+                      CONTACT_EMAIL=os.getenv("CONTACT_EMAIL") or "your-team@example.com")
+    con = connect(db_path)
+    if not testing:
+        seed(con)
+    con.close()
+
+    @app.before_request
+    def load():
+        g.db = connect(db_path)
+        g.user = g.db.execute("SELECT * FROM users WHERE id=?", (session.get("uid"),)).fetchone()
+        session.setdefault("csrf", secrets.token_hex(16))
+        if (request.method == "POST" and not app.testing and not request.path.startswith("/api/")
+                and request.form.get("csrf") != session["csrf"]):
+            abort(400)
+
+    @app.teardown_request
+    def close(_):
+        if "db" in g:
+            g.db.close()
+
+    for module in (auth, participant, admin, api):
+        module.init(app)
+    return app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(port=8000, debug=True)

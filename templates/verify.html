@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<form class="box"><h2>Verify a certificate</h2><input name="code" value="{{ code }}" placeholder="CERT-2026-XXXXXX" required><button>Verify</button></form>
+{% if cert %}<p class="box">Valid. {{ cert.name }} attended {{ cert.title }} on {{ cert.date }}.</p>{% elif code %}<p class="box">No certificate has the code {{ code }}. Check the spelling.</p>{% endif %}
+
+{% endblock %}
