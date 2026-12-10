@@ -1,13 +1,89 @@
 {% extends "base.html" %}
-{% block hero %}<section class="hero"><div><h1>Your seminar certificates, all in one place</h1>
-<p>Join free seminars, download your certificates anytime, and share a code that proves they are real.</p>
-<a class="btn" href="/register">Create your account</a> <a class="btn line" href="/verify">Verify a certificate</a></div><img src="/static/logo.png" alt="SertiPy seal"></section>{% endblock %}
-{% block content %}
-<h2>How to get your certificate</h2><ol class="steps">
-<li class="box"><h3>Create an account</h3>Do this before the seminar, and give the organizer the same email.</li>
-<li class="box"><h3>Attend the seminar</h3>The organizer issues certificates to everyone on the attendance list.</li>
-<li class="box"><h3>Download and share</h3>Get your PDF from your dashboard. Each one has a unique code and QR.</li></ol>
-<section class="box" id="about"><h2>About SertiPy</h2><p>SertiPy replaces certificates typed and emailed one by one. You get yours as a PDF, and schools or employers can check its code in seconds. It was built as an ELEC4 Python case study project.</p></section>
-<section class="box" id="contact"><h2>Contact us</h2><p>Missing a certificate or found a wrong name? Email us with the seminar title and the email you gave the organizer.</p>
-{% set mail = config.CONTACT_EMAIL %}<a class="btn" href="mailto:{{ mail }}">{{ mail }}</a></section>
+{% block hero %}
+<section class="landing-hero">
+  <div class="landing-hero-content">
+    <h1>Your seminar certificates,<br><span>all in one place</span></h1>
+    <p class="hero-description">Access, download, and share your seminar certificates from your account.</p>
+    <div class="hero-actions">
+      <a class="btn hero-cta-primary" href="/login">Log in to your account</a>
+      <a class="btn hero-cta-secondary" href="/verify">Verify a certificate</a>
+    </div>
+  </div>
+</section>
 {% endblock %}
+
+{% block content %}
+<section class="landing-section workflow-section" id="how-it-works">
+  <div class="landing-section-inner">
+    <div class="section-heading">
+      <p class="section-eyebrow">For seminar participants</p>
+      <h2>How to access your certificate</h2>
+      <p>Your certificate will appear in your dashboard once it has been issued and is ready to access.</p>
+    </div>
+    <div class="step-grid">
+      <article class="step-card">
+        <div class="step-meta"><span class="step-number">01</span><span class="step-phase">Get started</span></div>
+        <h3>Access your account</h3>
+        <p>Use the email linked to your seminar participation to log in. New users can create an account with that same email; if you can't access an existing account, contact support.</p>
+      </article>
+      <article class="step-card">
+        <div class="step-meta"><span class="step-number">02</span><span class="step-phase">When it's ready</span></div>
+        <h3>Find your certificate</h3>
+        <p>Once your certificate is issued, sign in and open your certificate dashboard.</p>
+      </article>
+      <article class="step-card">
+        <div class="step-meta"><span class="step-number">03</span><span class="step-phase">Anytime access</span></div>
+        <h3>Download and share</h3>
+        <p>Download the PDF, or share its unique code or QR for verification.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="about-section" id="about">
+  <div class="landing-section-inner about-grid">
+    <article class="about-story">
+      <div>
+        <h2>Your certificates, in one place</h2>
+        <p>SertiPy helps you access your seminar certificates online. Find issued certificates in your account, download PDFs, and share unique codes or QR codes so others can verify them.</p>
+      </div>
+      <div class="about-stats">
+        <div><strong>PDF</strong><span>Downloadable certificates</span></div>
+        <div><strong>QR</strong><span>Public code verification</span></div>
+      </div>
+    </article>
+    <div class="feature-stack">
+      <article class="feature-card">
+        <span class="feature-icon blue-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6m-6 4h6"/></svg>
+        </span>
+        <h3>Download your certificate</h3>
+        <p>Access and save a PDF copy of your issued seminar certificate from your account.</p>
+      </article>
+      <article class="feature-card warm-card">
+        <span class="feature-icon gold-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3 19 6v5c0 4.5-2.9 7.7-7 10-4.1-2.3-7-5.5-7-10V6l7-3Zm-3 9 2 2 4-4"/></svg>
+        </span>
+        <h3>Shareable verification</h3>
+        <p>Others can check a certificate's validity using its unique code or QR.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="contact-section" id="contact">
+  <div class="landing-section-inner">
+    <div class="contact-card">
+      <div>
+        <p class="section-eyebrow">Need support?</p>
+        <h2>Contact us</h2>
+        <p>Can't find your certificate or noticed a mistake? Contact support and include the seminar name and email address associated with your account.</p>
+      </div>
+      {% set mail = config.CONTACT_EMAIL %}
+      <a class="btn contact-email" href="mailto:{{ mail }}">{{ mail }}</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}<script src="/static/landing.js" defer></script>{% endblock %}

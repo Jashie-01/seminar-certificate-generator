@@ -12,7 +12,7 @@ def create_app(db_path="sertipy.db", testing=False):
     app = Flask(__name__)
     app.config.update(SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32), TESTING=testing,
                       SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=1_000_000,
-                      CONTACT_EMAIL=os.getenv("CONTACT_EMAIL") or "your-team@example.com")
+                      CONTACT_EMAIL=os.getenv("CONTACT_EMAIL") or "sertipy@gmail.com")
     con = connect(db_path)
     if not testing:
         seed(con)

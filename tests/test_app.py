@@ -68,21 +68,42 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.get("/admin/logs").status_code, 200)
 
     def test_landing_has_no_nav(self):
-        self.assertNotIn(b"<nav>", self.client.get("/").data)
-        self.assertEqual(self.client.get("/login").status_code, 200)
-        self.assertEqual(self.client.get("/register").status_code, 200)
+        home = self.client.get("/")
+        self.assertNotIn(b"<nav>", home.data)
+        self.assertIn(b"/static/landing.css", home.data)
+        self.assertIn(b'<span class="brand-name">SertiPy</span></a>', home.data)
+        self.assertNotIn(b'class="brand-context"', home.data)
+        self.assertIn(b'class="landing-footer"', home.data)
+        for url in ("/login", "/register", "/verify"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b"/static/landing.css", response.data)
+            if url in ("/login", "/register"):
+                self.assertNotIn(b'class="landing-footer"', response.data)
+            else:
+                self.assertIn(b'class="landing-footer"', response.data)
 
     def test_admin_pages_edit_delete(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
         for tab in ("events", "participants", "generator", "logs", "pipeline"):
-            self.assertEqual(self.client.get(f"/admin/{tab}").status_code, 200)
+            response = self.client.get(f"/admin/{tab}")
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(b"/static/landing.css", response.data)
+            header = response.data.split(b"</header>", 1)[0]
+            self.assertNotIn(b"<details>", header)
+            self.assertIn(b'action="/logout"', header)
         self.assertEqual(self.client.post("/seminars/1/delete").status_code, 302)
         self.assertEqual(self.client.post("/participants/22/delete").status_code, 302)
 
     def test_participant_pages(self):
         self.client.post("/login", data={"email": "participant1@example.com", "password": "Test1234!"})
         for url in ("/", "/events", "/verify"):
-            self.assertEqual(self.client.get(url).status_code, 200)
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b"/static/landing.css", response.data)
+            header = response.data.split(b"</header>", 1)[0]
+            self.assertNotIn(b"<details>", header)
+            self.assertIn(b'action="/logout"', header)
 
     def test_verify(self):
         self.assertIn(b"Valid.", self.client.get("/verify?code=CERT-2026-SAMPLE01").data)
