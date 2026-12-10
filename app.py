@@ -18,6 +18,9 @@ def create_app(db_path="sertipy.db", testing=False):
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=1_000_000,
         CONTACT_EMAIL=os.getenv("CONTACT_EMAIL") or "sertipy@gmail.com",
+        PUBLIC_BASE_URL=(
+            os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or ""
+        ).rstrip("/"),
     )
     con = connect(db_path)
     if not testing:
