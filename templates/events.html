@@ -10,7 +10,7 @@
 <section class="box"><h2>Events</h2>
 <div class="events-search">
 <div class="events-search-controls">
-<input id="event-search" type="search" placeholder="Search by title, date, or hours" aria-label="Search events by title, date, or hours" aria-describedby="event-search-status">
+<input id="event-search" type="search" placeholder="Search by event title" aria-label="Search events by title" aria-describedby="event-search-status">
 <select id="event-date-filter" aria-label="Filter events by date" aria-describedby="event-search-status">
 <option value="all">All dates</option>
 <option value="upcoming">Upcoming</option>
@@ -20,7 +20,7 @@
 <p id="event-search-status" class="events-search-status" aria-live="polite">Showing all {{ seminars|length }} events</p>
 </div>
 <div class="scroll events-scroll{% if seminars|length > 8 %} events-scrollable{% endif %}"{% if seminars|length > 8 %} role="region" tabindex="0" aria-label="Scrollable events list"{% endif %}><table id="events-table"><thead><tr><th>Title</th><th>Date</th><th>Hours</th>{% if admin %}<th>Actions</th>{% endif %}</tr></thead><tbody>
-{% for s in seminars %}<tr data-event-row data-search="{{ s.title }} {{ s.date }} {{ s.hours|int }}" data-event-date="{{ s.date }}"><td>{{ s.title }}</td><td>{{ s.date }}</td><td>{{ s.hours|int }}</td>{% if admin %}<td class="event-actions">
+{% for s in seminars %}<tr data-event-row data-search="{{ s.title }}" data-event-date="{{ s.date }}"><td>{{ s.title }}</td><td>{{ s.date }}</td><td>{{ s.hours|int }}</td>{% if admin %}<td class="event-actions">
 <div class="event-action-buttons"><button type="button" class="modal-trigger" data-modal-open="edit-event-{{ s.id }}">Edit</button>
 <form class="event-delete-form" method="post" action="/seminars/{{ s.id }}/delete" onsubmit="return confirm('Delete this record and its certificates?')"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">Delete</button></form></div>
 {% call modal("edit-event-" ~ s.id, "Edit event") %}

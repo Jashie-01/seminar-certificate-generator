@@ -14,6 +14,7 @@ Keep entries concise and mention relevant tests when applicable.
 - Added a downloadable attendee CSV template beside the admin upload control.
 - Added visible labels to event creation and editing fields.
 - Added a reusable modal for editing events and participants.
+- Added an original blue-and-gold geometric design to generated certificates and the participant preview.
 - Added self-hosted Inter fonts for the UI and generated certificates, including the font license.
 - Added a sticky-header scroll area for event lists exceeding eight rows.
 - Added event search by title, date, and hours, plus All dates, Upcoming, and Past filters.
@@ -26,6 +27,11 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Stacked the batch generator's upload, seminar setup, and generation steps vertically with clear readiness states.
+- Kept delivery history and the resend queue on the dedicated Delivery Logs page instead of repeating them in Batch Generator.
+- Limited event text search to event titles; date and hours remain available in their respective columns and the date filter.
+- Made the sample certificate PDF preview use the currently edited wording before it is saved.
+- Added per-seminar signatory names and titles, with one- or two-person certificate layouts.
 - Reworked the public landing page to match the mockup.
 - Reframed the public landing page for seminar participants.
 - Applied the landing-page visual shell to all non-admin pages while preserving the admin layout.

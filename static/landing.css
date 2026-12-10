@@ -523,28 +523,86 @@
   box-shadow: 0 18px 48px rgba(15, 23, 42, .16);
 }
 
+.landing-page .certificate-template-art {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  background: repeating-linear-gradient(
+    132deg,
+    transparent 0 7px,
+    rgba(35, 86, 255, .07) 7px 8px
+  );
+  background-position: right;
+  background-repeat: no-repeat;
+  background-size: 34% 32%;
+}
+
+.landing-page .certificate-template-art::before {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 28%;
+  background: #2356ff;
+  clip-path: polygon(36% 0, 100% 0, 100% 100%, 0 100%, 63% 82%, 12% 66%, 70% 49%, 18% 33%, 76% 15%);
+  content: "";
+}
+
+.landing-page .certificate-template-art::after {
+  position: absolute;
+  top: 9%;
+  right: 9%;
+  width: 6.7%;
+  aspect-ratio: 1;
+  background: #f2c14e;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  content: "";
+}
+
+.landing-page .certificate-template-art-diamond {
+  position: absolute;
+  top: 37%;
+  right: 9%;
+  width: 6.7%;
+  aspect-ratio: 1;
+  background: #f2c14e;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.landing-page .certificate-template-art-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 23%;
+  height: 23%;
+  background: #f2c14e;
+  clip-path: polygon(50% 0, 100% 35%, 100% 100%, 0 100%);
+}
+
 .landing-page .certificate-template-paper::before {
   position: absolute;
-  inset: 4.76% 3.37%;
-  border: 2px solid #0c29d6;
-  box-shadow: inset 0 0 0 6px #fff, inset 0 0 0 8px #0c29d6;
+  z-index: 2;
+  inset: 3.8% 3.37%;
+  border: 1px solid rgba(35, 86, 255, .55);
+  box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 5px rgba(35, 86, 255, .18);
   content: "";
   pointer-events: none;
 }
 
 .landing-page .certificate-template-logo {
   position: absolute;
-  top: 8.6%;
-  left: 6.7%;
-  width: 9.4%;
+  z-index: 1;
+  top: 7.5%;
+  left: 9.1%;
+  width: 8.7%;
   height: auto;
 }
 
 .landing-page .certificate-template-organization {
   position: absolute;
-  top: 14.5%;
-  left: 15%;
-  width: 70%;
+  z-index: 1;
+  top: 13.5%;
+  left: 17.8%;
+  width: 57%;
   margin: 0;
   text-align: center;
   font-size: clamp(.65rem, 1.3cqw, 1.1rem);
@@ -552,21 +610,43 @@
 
 .landing-page .certificate-template-title {
   position: absolute;
-  top: 24%;
-  left: 18%;
-  width: 64%;
+  z-index: 1;
+  top: 23%;
+  left: 8.4%;
+  width: 69%;
   margin: 0;
   color: #111827;
   text-align: center;
-  font-size: clamp(1rem, 6cqw, 3rem);
-  line-height: 1.15;
+  line-height: 1.05;
+}
+
+.landing-page .certificate-template-title span,
+.landing-page .certificate-template-title small {
+  display: block;
+}
+
+.landing-page .certificate-template-title span {
+  font-size: clamp(1.2rem, 4.6cqw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.landing-page .certificate-template-title small {
+  margin-top: .2em;
+  color: #2356ff;
+  font-size: clamp(.6rem, 1.65cqw, 1rem);
+  font-weight: 700;
+  letter-spacing: .2em;
+  text-transform: uppercase;
 }
 
 .landing-page .certificate-template-intro {
   position: absolute;
-  top: 44%;
-  left: 10%;
-  width: 80%;
+  z-index: 1;
+  top: 40%;
+  left: 8.4%;
+  width: 69%;
   margin: 0;
   text-align: center;
   font-size: clamp(.65rem, 1.7cqw, 1rem);
@@ -574,12 +654,13 @@
 
 .landing-page .certificate-template-name {
   position: absolute;
-  top: 51%;
-  left: 8%;
-  width: 84%;
+  z-index: 1;
+  top: 47%;
+  left: 8.4%;
+  width: 69%;
   margin: 0;
   text-align: center;
-  font-size: clamp(1.25rem, 7.3cqw, 3.4rem);
+  font-size: clamp(1.25rem, 6.8cqw, 3.2rem);
   font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -587,9 +668,10 @@
 
 .landing-page .certificate-template-description {
   position: absolute;
-  top: 66%;
-  left: 10%;
-  width: 80%;
+  z-index: 1;
+  top: 58%;
+  left: 8.4%;
+  width: 69%;
   margin: 0;
   text-align: center;
   font-size: clamp(.65rem, 1.8cqw, 1rem);
@@ -601,14 +683,40 @@
   display: contents;
 }
 
-.landing-page .certificate-template-signatory {
+.landing-page .certificate-template-signatories {
   position: absolute;
-  top: 76.5%;
+  z-index: 1;
+  top: 75%;
   left: 10%;
-  width: 80%;
+  width: 65%;
+  display: flex;
+  justify-content: center;
+  gap: 4%;
+}
+
+.landing-page .certificate-template-signatories[data-count="1"] .certificate-template-signatory {
+  flex: 0 0 65%;
+}
+
+.landing-page .certificate-template-signatory {
+  min-width: 0;
+  flex: 1 1 0;
   text-align: center;
   font-size: clamp(.6rem, 1.5cqw, .9rem);
   line-height: 1.15;
+}
+
+.landing-page .certificate-template-signatory::before {
+  display: block;
+  width: 80%;
+  margin: 0 auto .25rem;
+  border-top: 1px solid #475569;
+  content: "";
+}
+
+.landing-page .certificate-template-signatory strong {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .landing-page .certificate-template-signatory span {
@@ -620,13 +728,16 @@
 .landing-page .certificate-template-qr {
   position: absolute;
   top: 72.5%;
-  right: 7.4%;
+  z-index: 1;
+  right: 5%;
   display: grid;
-  width: 9%;
+  width: 12.8%;
   aspect-ratio: 1;
   place-content: center;
   justify-items: center;
-  border: 1px dashed #64748b;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .12);
   color: #475569;
   font-size: clamp(.55rem, 1.2cqw, .8rem);
 }
@@ -638,8 +749,9 @@
 .landing-page .certificate-template-code {
   position: absolute;
   top: 88%;
+  z-index: 1;
   left: 5%;
-  width: 90%;
+  width: 72%;
   margin: 0;
   color: #475569;
   text-align: center;
@@ -1423,8 +1535,8 @@
   }
 
   .landing-page .certificate-template-description {
-    left: 6%;
-    width: 88%;
+    left: 8.4%;
+    width: 69%;
     font-size: clamp(.42rem, 1.7cqw, .8rem);
   }
 

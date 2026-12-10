@@ -2,7 +2,7 @@
 
 from datetime import date
 from flask import g, jsonify, request
-from routes.common import parse_seminar, q
+from routes.common import parse_seminar, parse_signatories, q
 
 
 def init(app):
@@ -22,19 +22,40 @@ def init(app):
             g.db.commit()
             return "", 204
         data = request.get_json(silent=True)
+        payload = data if isinstance(data, dict) else {}
+        signatory_keys = {
+            "signatory1_name",
+            "signatory1_title",
+            "signatory2_name",
+            "signatory2_title",
+        }
+        has_signatories = bool(signatory_keys.intersection(payload))
         try:
-            values = parse_seminar(data if isinstance(data, dict) else {})
+            values = parse_seminar(payload)
+            signatory_fields, _ = parse_signatories(payload)
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         if sid is None:
             sid = g.db.execute(
-                "INSERT INTO seminars(title,date,hours) VALUES(?,?,?)", values
+                """INSERT INTO seminars(
+                    title,date,hours,signatory1_name,signatory1_title,
+                    signatory2_name,signatory2_title
+                ) VALUES(?,?,?,?,?,?,?)""",
+                (*values, *signatory_fields),
             ).lastrowid
             status = 201
         else:
-            g.db.execute(
-                "UPDATE seminars SET title=?,date=?,hours=? WHERE id=?", (*values, sid)
-            )
+            if has_signatories:
+                g.db.execute(
+                    """UPDATE seminars SET title=?,date=?,hours=?,signatory1_name=?,
+                    signatory1_title=?,signatory2_name=?,signatory2_title=? WHERE id=?""",
+                    (*values, *signatory_fields, sid),
+                )
+            else:
+                g.db.execute(
+                    "UPDATE seminars SET title=?,date=?,hours=? WHERE id=?",
+                    (*values, sid),
+                )
             status = 200
         g.db.commit()
         return jsonify(id=sid), status

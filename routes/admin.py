@@ -5,11 +5,18 @@ from datetime import date
 from flask import Response, abort, flash, g, jsonify, redirect, request, url_for
 from pipeline.run import run_pipeline
 from pipeline.stages import PipelineError
-from services.certificate import make_pdf
+from services.certificate import make_pdf, signatories_from_record
 from services.mailer import deliver, send_password_setup
 from services.password_setup import issue_password_setup_token
 from pipeline.stages import Acquire, Validate, Clean
-from routes.common import absolute_url, parse_seminar, admin_only, q, page
+from routes.common import (
+    absolute_url,
+    parse_seminar,
+    parse_signatories,
+    admin_only,
+    q,
+    page,
+)
 
 
 def init(app):
@@ -67,6 +74,21 @@ def init(app):
         if not rows:
             abort(404)
         s = rows[0]
+        template = request.args.get("template", s["template"])[:300]
+        signatories = signatories_from_record(s)
+        if any(
+            key in request.args
+            for key in (
+                "signatory1_name",
+                "signatory1_title",
+                "signatory2_name",
+                "signatory2_title",
+            )
+        ):
+            try:
+                _, signatories = parse_signatories(request.args)
+            except ValueError as exc:
+                return str(exc), 400
         return Response(
             make_pdf(
                 "Juan dela Cruz",
@@ -74,7 +96,8 @@ def init(app):
                 s["date"],
                 "CERT-2026-SAMPLE",
                 url_for("verify", _external=True),
-                s["template"],
+                template,
+                signatories=signatories,
             ),
             mimetype="application/pdf",
         )
@@ -128,11 +151,21 @@ def init(app):
         if not file or not q("SELECT 1 FROM seminars WHERE id=?", sid):
             flash("Choose an event and a CSV file.")
             return redirect("/admin/generator")
+        try:
+            signatory_fields, _ = parse_signatories(request.form)
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect("/admin/generator")
         template = request.form.get("template", "").strip()
         if template:
             g.db.execute(
                 "UPDATE seminars SET template=? WHERE id=?", (template[:300], sid)
             )
+        g.db.execute(
+            """UPDATE seminars SET signatory1_name=?,signatory1_title=?,
+            signatory2_name=?,signatory2_title=? WHERE id=?""",
+            (*signatory_fields, sid),
+        )
         try:
             log = run_pipeline(g.db, file.read().decode("utf-8-sig"), int(sid))
             new = q(

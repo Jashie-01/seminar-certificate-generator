@@ -4,7 +4,8 @@ from datetime import date
 from functools import wraps
 from flask import abort, current_app, g, jsonify, render_template, request
 
-CERTS = """SELECT c.code,u.name,u.id user_id,u.email,c.id cert_id,s.title,s.date,s.hours,s.template FROM certificates c
+CERTS = """SELECT c.code,u.name,u.id user_id,u.email,c.id cert_id,s.title,s.date,s.hours,s.template,
+ s.signatory1_name,s.signatory1_title,s.signatory2_name,s.signatory2_title FROM certificates c
  JOIN users u ON u.id=c.user_id JOIN seminars s ON s.id=c.seminar_id"""
 
 
@@ -20,6 +21,24 @@ def parse_seminar(data):
     if not 0 < hours <= 100:
         raise ValueError("Hours must be above 0 and at most 100")
     return title, day, hours
+
+
+def parse_signatories(data):
+    fields = []
+    signatories = []
+    for number in (1, 2):
+        name = str(data.get(f"signatory{number}_name", "") or "").strip()
+        title = str(data.get(f"signatory{number}_title", "") or "").strip()
+        if len(name) > 60 or len(title) > 60:
+            raise ValueError("Signatory names and titles must be 60 characters or fewer.")
+        if bool(name) != bool(title):
+            raise ValueError(f"Enter both a name and title for signatory {number}.")
+        if number == 2 and name and not fields[0]:
+            raise ValueError("Add signatory 1 before signatory 2.")
+        fields.extend((name, title))
+        if name:
+            signatories.append({"name": name, "title": title})
+    return tuple(fields), signatories
 
 
 def admin_only(view):

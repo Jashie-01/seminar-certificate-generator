@@ -1,8 +1,210 @@
-const $=i=>document.getElementById(i),event_=$('event'),tpl=$('tpl'),file=$('file');
-const live=()=>$('live').textContent=tpl.value;tpl.oninput=live;live();
-document.querySelectorAll('.tag').forEach(b=>b.onclick=()=>{tpl.setRangeText(b.textContent,tpl.selectionStart,tpl.selectionEnd,'end');live()});
-file.onchange=async()=>{const f=file.files[0];if(!f)return;$('info').textContent=f.name+' ('+(f.size/1024).toFixed(1)+' KB)';
-const d=new FormData(file.form),r=await fetch('/admin/check',{method:'POST',body:d}),j=await r.json();
-$('sum').textContent=r.ok?j.total+' attendees, '+j.invalid+' invalid rows':j.error;$('bar').value=r.ok?100:0};
-$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();file.files=e.dataTransfer.files;file.onchange()};
-file.form.onsubmit=()=>$('bar').removeAttribute('value');
+(() => {
+  const byId = id => document.getElementById(id);
+  const form = byId("generator-form");
+  const file = byId("file");
+  const seminar = byId("event");
+  const template = byId("tpl");
+  const generate = byId("generate");
+  const preview = byId("preview-sample");
+  const progress = byId("bar");
+  const summary = byId("sum");
+  const fileInfo = byId("info");
+  const livePreview = byId("live");
+  const stepOne = byId("step-1-state");
+  const stepTwo = byId("step-2-state");
+  const stepThree = byId("step-3-state");
+  const dropZone = byId("drop");
+  const signatoryInputs = [
+    byId("signatory-one-name"),
+    byId("signatory-one-title"),
+    byId("signatory-two-name"),
+    byId("signatory-two-title")
+  ];
+
+  if (!(form instanceof HTMLFormElement) || !(file instanceof HTMLInputElement)
+      || !(seminar instanceof HTMLSelectElement) || !(template instanceof HTMLTextAreaElement)
+      || !(generate instanceof HTMLButtonElement) || !(preview instanceof HTMLButtonElement)
+      || !(progress instanceof HTMLProgressElement) || !(summary instanceof HTMLElement)
+      || !(fileInfo instanceof HTMLElement) || !(livePreview instanceof HTMLElement)
+      || !(stepOne instanceof HTMLElement) || !(stepTwo instanceof HTMLElement)
+      || !(stepThree instanceof HTMLElement) || !(dropZone instanceof HTMLElement)
+      || signatoryInputs.some(input => !(input instanceof HTMLInputElement))) {
+    throw new Error("Batch generator markup is incomplete.");
+  }
+
+  let csvReady = false;
+  let hasInvalidRows = false;
+  let validationRun = 0;
+
+  function setStepState(element, message, state) {
+    element.textContent = message;
+    element.dataset.state = state;
+  }
+
+  function updateReadiness() {
+    const hasSeminars = seminar.options.length > 1;
+    const hasSeminar = hasSeminars && Boolean(seminar.value);
+
+    preview.disabled = !hasSeminar;
+    if (!hasSeminars) {
+      setStepState(stepTwo, "No seminars available", "error");
+    } else {
+      setStepState(stepTwo, hasSeminar ? "Seminar selected" : "Choose a seminar", hasSeminar ? "ready" : "pending");
+    }
+
+    generate.disabled = !(csvReady && hasSeminar);
+    if (!hasSeminars) {
+      setStepState(stepThree, "Add a seminar before generating", "error");
+    } else if (csvReady && hasSeminar) {
+      setStepState(stepThree, hasInvalidRows ? "Ready with row warnings" : "Ready", hasInvalidRows ? "warning" : "ready");
+    } else if (!csvReady && file.files.length) {
+      setStepState(stepThree, "Check the CSV", "pending");
+    } else if (!hasSeminar) {
+      setStepState(stepThree, "Choose a seminar", "pending");
+    } else {
+      setStepState(stepThree, "Upload a CSV", "pending");
+    }
+  }
+
+  async function validateFile() {
+    const run = ++validationRun;
+    const selectedFile = file.files[0];
+    csvReady = false;
+    hasInvalidRows = false;
+    progress.value = 0;
+
+    if (!selectedFile) {
+      fileInfo.textContent = "No file selected";
+      summary.textContent = "Upload a CSV and choose a seminar to continue.";
+      setStepState(stepOne, "Waiting for CSV", "pending");
+      updateReadiness();
+      return;
+    }
+
+    fileInfo.textContent = `${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
+    if (selectedFile.size > 1_000_000) {
+      fileInfo.textContent += " - Maximum file size is 1 MB.";
+      summary.textContent = "Choose a smaller CSV file.";
+      setStepState(stepOne, "File is too large", "error");
+      updateReadiness();
+      return;
+    }
+
+    setStepState(stepOne, "Checking CSV...", "pending");
+    summary.textContent = "Checking the CSV for valid attendee rows...";
+    updateReadiness();
+
+    try {
+      const response = await fetch("/admin/check", {
+        method: "POST",
+        body: new FormData(form)
+      });
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(response.status === 413
+          ? "The file exceeds the 1 MB size limit."
+          : "The server returned an unreadable validation response.");
+      }
+      if (!response.ok) {
+        throw new Error(result.error || "The CSV could not be validated.");
+      }
+      if (!Number.isInteger(result.total) || !Number.isInteger(result.invalid)) {
+        throw new Error("The server returned unexpected validation results.");
+      }
+      if (run !== validationRun) return;
+
+      csvReady = result.total > 0;
+      hasInvalidRows = result.invalid > 0;
+      progress.value = 100;
+      if (csvReady) {
+        const validLabel = `${result.total} valid attendee${result.total === 1 ? "" : "s"}`;
+        const invalidLabel = `${result.invalid} invalid row${result.invalid === 1 ? "" : "s"}`;
+        summary.textContent = hasInvalidRows
+          ? `${validLabel}, ${invalidLabel}. Invalid rows will be skipped.`
+          : `${validLabel} ready for certificate generation.`;
+        setStepState(stepOne, hasInvalidRows ? "CSV ready with warnings" : "CSV ready", hasInvalidRows ? "warning" : "ready");
+      } else {
+        summary.textContent = "No valid attendee rows were found. Check the CSV and try again.";
+        setStepState(stepOne, "No valid attendees", "error");
+      }
+    } catch (error) {
+      if (run !== validationRun) return;
+      summary.textContent = error instanceof Error
+        ? `CSV check failed: ${error.message}`
+        : "CSV check failed. Please try again.";
+      setStepState(stepOne, "Could not validate CSV", "error");
+    }
+
+    updateReadiness();
+  }
+
+  function updateCertificatePreview() {
+    livePreview.textContent = template.value;
+  }
+
+  function loadSeminarSignatories() {
+    const option = seminar.selectedOptions[0];
+    const data = option ? option.dataset : {};
+    signatoryInputs[0].value = data.signatoryOneName || "";
+    signatoryInputs[1].value = data.signatoryOneTitle || "";
+    signatoryInputs[2].value = data.signatoryTwoName || "";
+    signatoryInputs[3].value = data.signatoryTwoTitle || "";
+  }
+
+  template.addEventListener("input", updateCertificatePreview);
+  document.querySelectorAll(".tag").forEach(button => {
+    button.addEventListener("click", () => {
+      template.setRangeText(
+        button.textContent,
+        template.selectionStart,
+        template.selectionEnd,
+        "end"
+      );
+      updateCertificatePreview();
+    });
+  });
+
+  file.addEventListener("change", validateFile);
+  seminar.addEventListener("change", () => {
+    loadSeminarSignatories();
+    updateReadiness();
+  });
+  dropZone.addEventListener("dragover", event => event.preventDefault());
+  dropZone.addEventListener("drop", event => {
+    event.preventDefault();
+    if (event.dataTransfer) {
+      file.files = event.dataTransfer.files;
+      validateFile();
+    }
+  });
+
+  preview.addEventListener("click", () => {
+    if (seminar.value) {
+      const query = new URLSearchParams({
+        seminar_id: seminar.value,
+        template: template.value,
+        signatory1_name: signatoryInputs[0].value,
+        signatory1_title: signatoryInputs[1].value,
+        signatory2_name: signatoryInputs[2].value,
+        signatory2_title: signatoryInputs[3].value
+      });
+      window.open(`/admin/preview?${query}`, "_blank", "noopener");
+    }
+  });
+
+  form.addEventListener("submit", event => {
+    if (!csvReady || !seminar.value) {
+      event.preventDefault();
+      return;
+    }
+    setStepState(stepThree, "Generating certificates...", "pending");
+    generate.disabled = true;
+    progress.removeAttribute("value");
+  });
+
+  loadSeminarSignatories();
+  updateCertificatePreview();
+  updateReadiness();
+})();

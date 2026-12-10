@@ -1,13 +1,125 @@
 {% extends "base.html" %}
+
 {% block content %}
-<form method="post" action="/import" enctype="multipart/form-data">{{ csrf() }}<div class="two">
-<section class="box"><div class="upload-heading"><h2>1. Upload attendee CSV</h2><a class="btn ghost" href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv">Download CSV template</a></div><label id="drop">Drop your CSV here, or browse<br><small>Columns: name, email, student_id, organization. Max 1 MB</small><input id="file" type="file" name="file" accept=".csv" required></label><p id="info">No file selected</p></section>
-<section class="box"><h2>2. Certificate template</h2><select name="seminar_id" id="event">{% for s in seminars %}<option value="{{ s.id }}">{{ s.title }}</option>{% endfor %}</select>
-<div class="cert"><b>CERTIFICATE OF PARTICIPATION</b><strong>{participant_name}</strong><span id="live"></span></div>
-<textarea name="template" id="tpl" maxlength="300">for actively participating in {event_title}, held on {event_date}</textarea>
-{% for t in ['participant_name','email','event_title','event_date','certificate_code'] %}<button type="button" class="tag">{{ '{' ~ t ~ '}' }}</button>{% endfor %}</section></div>
-<section class="box"><h2>3. Batch PDF generation and delivery</h2><p id="sum">Upload a file to see attendee and invalid row counts.</p><label><input type="checkbox" name="sandbox" checked> Sandbox email delivery (no real emails)</label>
-<button>Generate certificates and send</button> <button type="button" class="ghost" onclick="open('/admin/preview?seminar_id='+event_.value)">Preview sample PDF</button><progress id="bar" value="0" max="100"></progress></section></form>
-<script src="/static/js/upload.js"></script>
-{% include "admin/_delivery.html" %}
+<form class="generator-form" id="generator-form" method="post" action="/import" enctype="multipart/form-data">
+  {{ csrf() }}
+
+  <section class="box generator-step" aria-labelledby="step-1-title">
+    <div class="generator-step-header">
+      <div class="generator-step-heading">
+        <span class="generator-step-number">1</span>
+        <div>
+          <h2 id="step-1-title">Upload attendee CSV</h2>
+          <p>Choose the attendee list for the seminar. Name and email are required.</p>
+        </div>
+      </div>
+      <div class="generator-step-tools">
+        <span id="step-1-state" class="generator-step-state" data-state="pending">Waiting for CSV</span>
+        <a class="btn ghost" href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv">Download CSV template</a>
+      </div>
+    </div>
+    <label id="drop" class="generator-drop">
+      Drop your CSV here, or browse
+      <small>Columns: name, email, student_id, organization. Max 1 MB</small>
+      <input id="file" type="file" name="file" accept=".csv" required>
+    </label>
+    <p id="info" class="generator-file-info">No file selected</p>
+  </section>
+
+  <section class="box generator-step" aria-labelledby="step-2-title">
+    <div class="generator-step-header">
+      <div class="generator-step-heading">
+        <span class="generator-step-number">2</span>
+        <div>
+          <h2 id="step-2-title">Choose seminar and certificate design</h2>
+          <p>Select the seminar, review its wording, and add up to two signatories.</p>
+        </div>
+      </div>
+      <span id="step-2-state" class="generator-step-state" data-state="pending">Choose a seminar</span>
+    </div>
+
+    <label class="field-label" for="event">Seminar</label>
+    <select name="seminar_id" id="event" required>
+      {% if seminars %}
+      <option value="" selected disabled>Choose a seminar</option>
+      {% for s in seminars %}
+      <option value="{{ s.id }}"
+              data-signatory-one-name="{{ s.signatory1_name or '' }}"
+              data-signatory-one-title="{{ s.signatory1_title or '' }}"
+              data-signatory-two-name="{{ s.signatory2_name or '' }}"
+              data-signatory-two-title="{{ s.signatory2_title or '' }}">
+        {{ s.title }} - {{ s.date }}
+      </option>
+      {% endfor %}
+      {% else %}
+      <option value="" selected disabled>No seminars available</option>
+      {% endif %}
+    </select>
+
+    <label class="field-label" for="tpl">Certificate wording</label>
+    <textarea name="template" id="tpl" maxlength="300">for actively participating in {event_title}, held on {event_date}</textarea>
+    <div class="generator-placeholder-buttons" aria-label="Insert a placeholder">
+      {% for t in ['participant_name','email','event_title','event_date','certificate_code'] %}
+      <button type="button" class="tag">{{ '{' ~ t ~ '}' }}</button>
+      {% endfor %}
+    </div>
+
+    <fieldset class="generator-signatories">
+      <legend>Signatories (optional, up to 2)</legend>
+      <p>Enter a printed name and title for each signatory. Leave both empty for the generic organizer label.</p>
+      <div class="generator-signatory-grid">
+        <div class="generator-signatory">
+          <h3>Signatory 1</h3>
+          <label class="field-label" for="signatory-one-name">Name</label>
+          <input id="signatory-one-name" name="signatory1_name" maxlength="60">
+          <label class="field-label" for="signatory-one-title">Title or role</label>
+          <input id="signatory-one-title" name="signatory1_title" maxlength="60">
+        </div>
+        <div class="generator-signatory">
+          <h3>Signatory 2</h3>
+          <label class="field-label" for="signatory-two-name">Name</label>
+          <input id="signatory-two-name" name="signatory2_name" maxlength="60">
+          <label class="field-label" for="signatory-two-title">Title or role</label>
+          <input id="signatory-two-title" name="signatory2_title" maxlength="60">
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="cert generator-certificate-preview">
+      <b>CERTIFICATE OF PARTICIPATION</b>
+      <strong>{participant_name}</strong>
+      <span id="live"></span>
+    </div>
+    <button id="preview-sample" type="button" class="ghost" disabled>Preview sample PDF</button>
+  </section>
+
+  <section class="box generator-step" aria-labelledby="step-3-title">
+    <div class="generator-step-header">
+      <div class="generator-step-heading">
+        <span class="generator-step-number">3</span>
+        <div>
+          <h2 id="step-3-title">Review and generate</h2>
+          <p>Check the attendee counts and email mode before creating certificates.</p>
+        </div>
+      </div>
+      <span id="step-3-state" class="generator-step-state" data-state="pending">Complete steps 1 and 2</span>
+    </div>
+
+    <p id="sum" class="generator-summary" aria-live="polite">Upload a CSV and choose a seminar to continue.</p>
+    <label class="sandbox-option" for="sandbox">
+      <input id="sandbox" type="checkbox" name="sandbox" checked>
+      Sandbox email delivery (no real emails)
+    </label>
+    <div class="generator-actions">
+      <a href="/admin/logs">View delivery logs</a>
+      <button id="generate" type="submit" disabled>Generate certificates and send</button>
+    </div>
+    <progress id="bar" value="0" max="100" aria-label="CSV validation and certificate generation progress"></progress>
+  </section>
+</form>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/upload.js" defer></script>
 {% endblock %}

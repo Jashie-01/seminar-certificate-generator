@@ -5,7 +5,7 @@ import re
 import sqlite3
 from datetime import date
 from flask import Response, abort, flash, g, redirect, request, url_for
-from services.certificate import fill, make_pdf
+from services.certificate import fill, make_pdf, signatories_from_record
 from routes.common import CERTS, q, page
 
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -31,8 +31,12 @@ def init(app):
         if g.user["role"] == "admin":
             return redirect("/admin/generator")
         certs = []
+        default_signatory = os.getenv("SIGNATORY") or "Seminar Organizer"
         for row in q(CERTS + " WHERE u.id=? ORDER BY s.date DESC", g.user["id"]):
             cert = dict(row)
+            cert["signatories"] = signatories_from_record(cert) or [
+                {"name": default_signatory, "title": "Authorized signatory"}
+            ]
             cert["preview_text"] = fill(
                 cert["template"] or "for attending {event_title} on {event_date}",
                 {
@@ -50,7 +54,6 @@ def init(app):
             certs=certs,
             hours=sum(c["hours"] for c in certs),
             org_name=os.getenv("ORG_NAME") or "Pangasinan State University",
-            signatory=os.getenv("SIGNATORY") or "Seminar Organizer",
         )
 
     @app.route("/profile", methods=["GET", "POST"])
@@ -117,6 +120,7 @@ def init(app):
                 link,
                 cert["template"],
                 cert["email"],
+                signatories=signatories_from_record(cert),
             ),
             mimetype="application/pdf",
         )

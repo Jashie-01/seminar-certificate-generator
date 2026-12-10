@@ -1,4 +1,4 @@
-import os, tempfile, unittest
+import io, os, sqlite3, tempfile, unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import requests
@@ -13,7 +13,7 @@ from pipeline.stages import (
     PipelineError,
     InvalidRowError,
 )
-from services import certificate
+from services import certificate, mailer
 from services.password_setup import (
     TOKEN_LIFETIME,
     consume_password_setup_token,
@@ -23,6 +23,36 @@ from services.password_setup import (
 from scripts.seed import seed
 
 ROW = {"name": " ana  cruz ", "email": "ANA@x.com"}
+
+
+class DatabaseMigrationTests(unittest.TestCase):
+    def test_existing_seminar_tables_gain_signatory_columns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "legacy.db")
+            legacy = sqlite3.connect(path)
+            legacy.execute(
+                """CREATE TABLE seminars(
+                    id INTEGER PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL,
+                    hours REAL DEFAULT 4, template TEXT DEFAULT ''
+                )"""
+            )
+            legacy.commit()
+            legacy.close()
+
+            con = connect(path)
+            columns = {
+                row["name"] for row in con.execute("PRAGMA table_info(seminars)")
+            }
+            con.close()
+
+        self.assertTrue(
+            {
+                "signatory1_name",
+                "signatory1_title",
+                "signatory2_name",
+                "signatory2_title",
+            }.issubset(columns)
+        )
 
 
 class StageTests(unittest.TestCase):
@@ -100,7 +130,36 @@ class WebTests(unittest.TestCase):
         self.client.post(
             "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
         )
-        self.assertEqual(self.client.post("/api/seminars", json=body).status_code, 201)
+        created = self.client.post(
+            "/api/seminars",
+            json={
+                **body,
+                "signatory1_name": "Alex Smith",
+                "signatory1_title": "Dean",
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        seminar_id = created.get_json()["id"]
+        seminar = self.client.get(f"/api/seminars/{seminar_id}").get_json()
+        self.assertEqual(seminar["signatory1_name"], "Alex Smith")
+        self.assertEqual(seminar["signatory1_title"], "Dean")
+        self.assertEqual(
+            self.client.put(f"/api/seminars/{seminar_id}", json=body).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(f"/api/seminars/{seminar_id}").get_json()[
+                "signatory1_name"
+            ],
+            "Alex Smith",
+        )
+        self.assertEqual(
+            self.client.put(
+                f"/api/seminars/{seminar_id}",
+                json={**body, "signatory2_name": "No title"},
+            ).status_code,
+            400,
+        )
         self.assertEqual(self.client.put("/api/seminars/1", json={}).status_code, 400)
         self.assertEqual(self.client.delete("/api/seminars/1").status_code, 204)
         self.assertEqual(self.client.get("/api/seminars/1").status_code, 404)
@@ -329,9 +388,10 @@ class WebTests(unittest.TestCase):
         page = self.client.get("/events")
         self.assertEqual(page.status_code, 200)
         self.assertNotIn(b'<label class="field-label" for="event-search">', page.data)
-        self.assertIn(b'aria-label="Search events by title, date, or hours"', page.data)
-        self.assertIn(b'type="search" placeholder="Search by title, date, or hours"', page.data)
-        self.assertIn(b'data-search="Python Seminar 1 2026-11-01 4"', page.data)
+        self.assertIn(b'aria-label="Search events by title"', page.data)
+        self.assertIn(b'type="search" placeholder="Search by event title"', page.data)
+        self.assertIn(b'data-search="Python Seminar 1"', page.data)
+        self.assertNotIn(b'data-search="Python Seminar 1 2026-11-01 4"', page.data)
         self.assertIn(b'data-event-date="2026-11-01"', page.data)
         self.assertIn(b'id="event-date-filter"', page.data)
         self.assertIn(b'<option value="upcoming">Upcoming</option>', page.data)
@@ -343,13 +403,96 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'addEventListener("input"', script.data)
         self.assertIn(b'addEventListener("change"', script.data)
 
-    def test_attendee_csv_template_download(self):
+    def test_batch_generator_steps_and_attendee_csv_template(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
         page = self.client.get("/admin/generator")
+        self.assertIn(b'method="post" action="/import" enctype="multipart/form-data"', page.data)
+        self.assertIn(b'name="csrf"', page.data)
         self.assertIn(b'href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv"', page.data)
+        step_one = page.data.index(b'id="step-1-title"')
+        step_two = page.data.index(b'id="step-2-title"')
+        step_three = page.data.index(b'id="step-3-title"')
+        self.assertLess(step_one, step_two)
+        self.assertLess(step_two, step_three)
+        self.assertIn(b'<select name="seminar_id" id="event" required>', page.data)
+        self.assertIn(b'data-signatory-one-name=""', page.data)
+        self.assertIn(b'name="signatory1_name"', page.data)
+        self.assertIn(b'name="signatory2_title"', page.data)
+        self.assertIn(b'<button id="generate" type="submit" disabled>', page.data)
+        self.assertIn(b'id="step-3-state"', page.data)
+        self.assertIn(b'href="/admin/logs">View delivery logs</a>', page.data)
+        self.assertNotIn(b"Delivery log", page.data)
+        self.assertNotIn(b"Resend queue", page.data)
+        script = self.client.get("/static/js/upload.js")
+        self.assertEqual(script.status_code, 200)
+        self.assertIn(b'fetch("/admin/check"', script.data)
+        self.assertIn(b'template: template.value', script.data)
+        self.assertIn(b'signatory2_title: signatoryInputs[3].value', script.data)
         template = self.client.get("/static/downloads/attendee-template.csv")
         self.assertEqual(template.status_code, 200)
         self.assertIn(b"name,email,student_id,organization", template.data)
+        logs_page = self.client.get("/admin/logs")
+        self.assertIn(b"Delivery log", logs_page.data)
+        self.assertIn(b"Resend queue", logs_page.data)
+
+    def test_sample_pdf_preview_uses_editor_template(self):
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        with patch("routes.admin.make_pdf", return_value=b"%PDF-preview") as make_pdf_mock:
+            response = self.client.get(
+                "/admin/preview?seminar_id=1&template=Custom+wording+for+%7Bevent_title%7D"
+                "&signatory1_name=Alex+Smith&signatory1_title=Dean"
+                "&signatory2_name=Jamie+Lee&signatory2_title=Organizer"
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, "application/pdf")
+        self.assertEqual(
+            make_pdf_mock.call_args[0][5],
+            "Custom wording for {event_title}",
+        )
+        self.assertEqual(
+            make_pdf_mock.call_args[1]["signatories"],
+            [
+                {"name": "Alex Smith", "title": "Dean"},
+                {"name": "Jamie Lee", "title": "Organizer"},
+            ],
+        )
+
+    def test_import_saves_signatories_for_selected_seminar(self):
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        with patch("routes.admin.deliver") as deliver_mock:
+            response = self.client.post(
+                "/import",
+                data={
+                    "seminar_id": "1",
+                    "template": "for participating in {event_title}",
+                    "signatory1_name": "Alex Smith",
+                    "signatory1_title": "Dean",
+                    "signatory2_name": "Jamie Lee",
+                    "signatory2_title": "Organizer",
+                    "sandbox": "on",
+                    "file": (
+                        io.BytesIO(
+                            b"name,email,student_id,organization\n"
+                            b"Taylor Example,taylor@example.com,ST-55,PSU\n"
+                        ),
+                        "attendees.csv",
+                    ),
+                },
+                content_type="multipart/form-data",
+            )
+        self.assertEqual(response.status_code, 302)
+        deliver_mock.assert_called_once()
+
+        con = connect(self.db_path)
+        signatories = con.execute(
+            """SELECT signatory1_name,signatory1_title,signatory2_name,signatory2_title
+            FROM seminars WHERE id=1"""
+        ).fetchone()
+        con.close()
+        self.assertEqual(
+            tuple(signatories),
+            ("Alex Smith", "Dean", "Jamie Lee", "Organizer"),
+        )
 
     def test_participant_pages(self):
         self.client.post(
@@ -409,16 +552,30 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'href="/verify?code=CERT-2026-SAMPLE03#verify"', dashboard)
 
     def test_certificate_pdf_download_header(self):
+        con = connect(self.db_path)
+        con.execute(
+            """UPDATE seminars SET signatory1_name=?,signatory1_title=?
+            WHERE id=1""",
+            ("Alex Smith", "Dean"),
+        )
+        con.commit()
+        con.close()
         self.client.post(
             "/login",
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
-        with patch("routes.participant.make_pdf", return_value=b"%PDF-test"):
+        with patch(
+            "routes.participant.make_pdf", return_value=b"%PDF-test"
+        ) as make_pdf_mock:
             download = self.client.get("/certificates/CERT-2026-SAMPLE01.pdf")
         self.assertEqual(download.mimetype, "application/pdf")
         self.assertEqual(
             download.headers["Content-Disposition"],
             'attachment; filename="sertipy-certificate.pdf"',
+        )
+        self.assertEqual(
+            make_pdf_mock.call_args[1]["signatories"],
+            [{"name": "Alex Smith", "title": "Dean"}],
         )
 
     def test_certificate_cards_offer_preview_and_actions(self):
@@ -431,6 +588,9 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'class="certificate-preview-trigger"', dashboard)
         self.assertIn(b'class="app-modal certificate-preview-dialog"', dashboard)
         self.assertIn(b'class="certificate-template-paper"', dashboard)
+        self.assertIn(b'class="certificate-template-art"', dashboard)
+        self.assertIn(b'<span>Certificate</span>', dashboard)
+        self.assertIn(b'<small>of participation</small>', dashboard)
         self.assertIn(
             b'aria-label="Certificate template preview for Python Seminar 3. Layout preview only; not the issued certificate image."',
             dashboard,
@@ -450,6 +610,32 @@ class WebTests(unittest.TestCase):
             dashboard.index(b'class="certificate-details"'),
             dashboard.index(b'class="certificate-actions"'),
         )
+
+    def test_participant_preview_shows_seminar_signatories(self):
+        con = connect(self.db_path)
+        con.execute(
+            """UPDATE seminars SET signatory1_name=?,signatory1_title=?
+            WHERE id=1""",
+            ("Alex Smith", "Dean"),
+        )
+        con.execute(
+            """UPDATE seminars SET signatory1_name=?,signatory1_title=?,
+            signatory2_name=?,signatory2_title=? WHERE id=2""",
+            ("Jamie Lee", "Organizer", "Sam Patel", "Director"),
+        )
+        con.commit()
+        con.close()
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+
+        dashboard = self.client.get("/").data
+        self.assertIn(b'data-count="1"', dashboard)
+        self.assertIn(b'data-count="2"', dashboard)
+        self.assertIn(b"Alex Smith", dashboard)
+        self.assertIn(b"Jamie Lee", dashboard)
+        self.assertIn(b"Sam Patel", dashboard)
 
     def test_profile_is_available_beside_events(self):
         self.client.post(
@@ -523,9 +709,42 @@ class ExternalApiTests(unittest.TestCase):
         certificate._fetch_qr.cache_clear()
         with patch("services.certificate.requests.get", side_effect=requests.Timeout):
             pdf = certificate.make_pdf(
-                "A " * 60, "T", "2026-12-01", "CT-1", "http://x/v"
+                "A " * 60,
+                "T",
+                "2026-12-01",
+                "CT-1",
+                "http://x/v",
+                signatories=[
+                    {"name": "Alex Smith", "title": "Dean"},
+                    {"name": "Jamie Lee", "title": "Organizer"},
+                ],
             )
         self.assertTrue(pdf.startswith(b"%PDF"))
+
+    def test_delivery_pdf_uses_seminar_signatories(self):
+        con = connect(":memory:")
+        seed(con)
+        con.execute(
+            """UPDATE seminars SET signatory1_name=?,signatory1_title=?,
+            signatory2_name=?,signatory2_title=? WHERE id=1""",
+            ("Alex Smith", "Dean", "Jamie Lee", "Organizer"),
+        )
+        con.commit()
+        with patch("services.mailer.make_pdf", return_value=b"%PDF-test") as pdf_mock, patch(
+            "services.mailer.requests.post"
+        ) as request_mock:
+            status = mailer.deliver(con, 1, False, "http://example.test/")
+        con.close()
+
+        self.assertEqual(status, "Sent")
+        self.assertEqual(
+            pdf_mock.call_args[1]["signatories"],
+            [
+                {"name": "Alex Smith", "title": "Dean"},
+                {"name": "Jamie Lee", "title": "Organizer"},
+            ],
+        )
+        request_mock.assert_called_once()
 
 
 if __name__ == "__main__":
