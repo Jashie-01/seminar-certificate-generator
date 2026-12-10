@@ -13,6 +13,8 @@ from pipeline.stages import (
     PipelineError,
     InvalidRowError,
 )
+from pipeline.run import run_pipeline
+from routes.admin import group_pipeline_runs
 from services import certificate, mailer
 from services.password_setup import (
     TOKEN_LIFETIME,
@@ -130,6 +132,61 @@ class StageTests(unittest.TestCase):
         con.close()
 
 
+class PipelineRunTests(unittest.TestCase):
+    def test_acquire_counts_csv_rows_and_groups_stage_logs(self):
+        con = connect(":memory:")
+        seed(con)
+        csv_text = (
+            "name,email,college\n"
+            "Ana,ana.pipeline@example.com,PSU\n"
+            "Bad,bad-email,PSU\n"
+            "Ben,ben.pipeline@example.com,PSU\n"
+        )
+
+        run_pipeline(con, csv_text, 1)
+        rows = con.execute("SELECT * FROM pipeline_runs ORDER BY id ASC").fetchall()
+        runs = group_pipeline_runs(rows)
+
+        self.assertEqual(len(runs), 1)
+        self.assertEqual(runs[0]["records_in"], 3)
+        self.assertEqual(
+            [stage["stage"] for stage in runs[0]["stages"]],
+            ["Acquire", "Validate", "Clean", "Process", "Store"],
+        )
+        self.assertEqual(runs[0]["stages"][0]["records_in"], 3)
+        self.assertEqual(runs[0]["stages"][1]["records_out"], 2)
+        self.assertEqual(runs[0]["records_out"], 2)
+        self.assertEqual(len({stage["ran_at"] for stage in rows}), 1)
+        con.close()
+
+    def test_legacy_logs_split_at_repeated_acquire_and_sort_newest_first(self):
+        stages = ["Acquire", "Validate", "Clean", "Process", "Store"]
+        rows = []
+        for run_number in (1, 2):
+            for stage in stages:
+                rows.append(
+                    {
+                        "id": len(rows) + 1,
+                        "stage": stage,
+                        "ran_at": "2026-04-20 12:00:00",
+                        "records_in": run_number,
+                        "records_out": run_number,
+                        "errors": "",
+                        "seconds": 0.1,
+                        "status": "done",
+                    }
+                )
+
+        runs = group_pipeline_runs(rows)
+
+        self.assertEqual(len(runs), 2)
+        self.assertEqual([run["records_in"] for run in runs], [2, 1])
+        self.assertEqual(
+            [stage["stage"] for stage in runs[0]["stages"]],
+            stages,
+        )
+
+
 class PasswordSetupTests(unittest.TestCase):
     def test_password_setup_token_expires_at_24_hours(self):
         con = connect(":memory:")
@@ -205,6 +262,37 @@ class WebTests(unittest.TestCase):
         with patch.dict(os.environ, {"BREVO_API_KEY": ""}):
             self.assertEqual(self.client.post("/resend").status_code, 302)
         self.assertEqual(self.client.get("/admin/logs").status_code, 200)
+
+    def test_pipeline_page_shows_latest_run_and_scrollable_history(self):
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        con = connect(self.db_path)
+        run_pipeline(con, "name,email\nFirst,first.pipeline@example.com\n", 1)
+        run_pipeline(con, "name,email\nSecond,second.pipeline@example.com\n", 1)
+        con.close()
+
+        response = self.client.get("/admin/pipeline")
+        latest = response.data.split(b'id="latest-pipeline-run"', 1)[1].split(
+            b"</section>", 1
+        )[0]
+        stage_positions = [
+            latest.index(stage.encode())
+            for stage in (b"Acquire", b"Validate", b"Clean", b"Process", b"Store")
+        ]
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(stage_positions, sorted(stage_positions))
+        self.assertIn(b'id="pipeline-history-scroll"', response.data)
+        self.assertIn(
+            b'class="pipeline-stage-table pipeline-history-table"',
+            response.data,
+        )
+        self.assertIn(
+            b"https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs",
+            response.data,
+        )
+        self.assertIn(b"Serve: REST API and pages", response.data)
 
     def test_failed_delivery_modal_can_resend_but_simulated_delivery_cannot(self):
         con = connect(self.db_path)

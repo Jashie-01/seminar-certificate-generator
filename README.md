@@ -14,6 +14,19 @@ Render: build `pip install -r requirements.txt`, start `gunicorn app:app`, and c
 ## Participant management
 Admins can upload a CSV for batch certificate creation or add one participant to a selected seminar from the Participants page. Individual additions use the same CSV pipeline stages and create a certificate. A one-time password setup link is emailed separately and expires after 24 hours; participants can request a new link from the login page. Sandbox mode simulates email delivery.
 
+## Pipeline
+The pipeline runs Acquire, Validate, Clean, Process, and Store in order. Serve represents the REST API and pages that consume stored data; it is not another pipeline stage. Email delivery runs separately.
+
+```mermaid
+flowchart LR
+  A[Acquire CSV] --> B[Validate]
+  B -->|valid| C[Clean]
+  B -->|invalid| X[Error log]
+  C --> D[Process certificate data] --> E[(Store in SQLite)] --> F[Serve: REST API and pages]
+```
+
+The admin System Pipeline page displays the latest run's stage results and keeps older runs in a scrollable history. Acquire's input count is the number of CSV data rows, excluding the header.
+
 ## Suggested ownership (review, test and commit your own part)
 - Member A: pipeline/, services/, data/
 - Member B: app.py, routes/, db.py, scripts/

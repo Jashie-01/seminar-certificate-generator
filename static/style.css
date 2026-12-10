@@ -194,3 +194,25 @@ html{scroll-behavior:smooth}.links{flex-wrap:wrap}
 .full{width:100%;margin:1.2rem 0 .6rem;padding:.65rem}
 @media(max-width:480px){.app-modal{width:calc(100vw - 1rem);max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem)}.app-modal-panel{max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);padding:1.1rem}.app-modal .modal-actions>button{width:100%}}
 nav a.on{border-color:var(--gold)}.links a.btn:not(.ghost),.hero a.btn:not(.line):not(.ghost){background:var(--gold);border-color:var(--gold);color:#111827}td details summary{cursor:pointer;color:var(--ink)}
+.pipeline-page{min-width:0}
+.pipeline-page>h2{margin-bottom:.35rem}
+.pipeline-description,.pipeline-run-summary,.pipeline-empty{color:#475569}
+.pipeline-description{margin:.25rem 0 1rem}
+.pipeline-diagram{margin:0 0 1.5rem;padding:1rem;overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:#f9fafb}
+.pipeline-diagram .mermaid{min-width:42rem;display:flex;justify-content:center}
+.pipeline-run-section,.pipeline-history{margin-top:1.25rem}
+.pipeline-run-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem}
+.pipeline-run-heading h3,.pipeline-history h3{margin:0}
+.pipeline-run-heading p{margin:.2rem 0 0;color:#475569}
+.pipeline-run-summary{margin:.6rem 0}
+.pipeline-table-scroll,.pipeline-history-scroll{overflow-x:auto}
+.pipeline-history-scroll{max-height:30rem;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px}
+.pipeline-stage-table{width:100%;min-width:42rem;border-collapse:separate;border-spacing:0}
+.pipeline-stage-table th,.pipeline-stage-table td{vertical-align:top}
+.pipeline-stage-table thead th{position:sticky;top:0;z-index:1;background:#fff}
+.pipeline-history-run th{background:#f1f5f9;color:#334155;text-align:left}
+.pipeline-error{min-width:10rem;max-width:28rem;overflow-wrap:anywhere}
+.pipeline-status{display:inline-block;padding:.1rem .5rem;border-radius:999px;background:#dcfce7;color:#166534;font-size:.85em;font-weight:600;white-space:nowrap}
+.pipeline-status--failed{background:#fee2e2;color:#991b1b}
+.pipeline-empty{margin:0;padding:1rem;border:1px dashed var(--line);border-radius:8px;text-align:center}
+@media(max-width:640px){.pipeline-diagram .mermaid{justify-content:flex-start}.pipeline-history-scroll{max-height:24rem}}

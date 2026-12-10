@@ -1,5 +1,123 @@
 {% extends "base.html" %}
 {% block content %}
-    <section class="box scroll"><h2>System pipeline</h2><p>Acquire → Validate → Clean → Process → Store → Deliver</p><table><tr><th>Stage</th><th>In</th><th>Out</th><th>Status</th><th>Errors</th><th>Seconds</th><th>Run at</th></tr>{% for r in runs %}<tr><td>{{ r.stage }}</td><td>{{ r.records_in }}</td><td>{{ r.records_out }}</td><td>{{ r.status }}</td><td>{{ r.errors }}</td><td>{{ r.seconds }}</td><td>{{ r.ran_at }}</td></tr>{% endfor %}</table></section>
+<section class="box pipeline-page" aria-labelledby="pipeline-heading">
+  <h2 id="pipeline-heading">System pipeline</h2>
+  <p class="pipeline-description">
+    Participant records are acquired, checked, cleaned, processed, and stored.
+    The REST API and pages serve stored records; email delivery happens separately.
+  </p>
 
+  <div class="pipeline-diagram" role="img" aria-label="Pipeline flow from CSV acquisition through storage to the REST API and pages">
+    <pre class="mermaid">
+flowchart LR
+  A[Acquire CSV] --> B[Validate]
+  B -->|valid| C[Clean]
+  B -->|invalid| X[Error log]
+  C --> D[Process certificate data] --> E[(Store in SQLite)] --> F[Serve: REST API and pages]
+    </pre>
+  </div>
+
+  {% if latest_run %}
+  <section class="pipeline-run-section" id="latest-pipeline-run" aria-labelledby="latest-run-heading">
+    <div class="pipeline-run-heading">
+      <div>
+        <h3 id="latest-run-heading">Latest run</h3>
+        <p>Run at {{ latest_run.ran_at }} UTC</p>
+      </div>
+      <span class="pipeline-status pipeline-status--{{ latest_run.status }}">
+        {{ latest_run.status|title }}
+      </span>
+    </div>
+    <p class="pipeline-run-summary">
+      {{ latest_run.records_in }} records in · {{ latest_run.records_out }} records out ·
+      {{ "%.4f"|format(latest_run.seconds) }} seconds total
+    </p>
+    <div class="pipeline-table-scroll">
+      <table class="pipeline-stage-table">
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col">Records in</th>
+            <th scope="col">Records out</th>
+            <th scope="col">Status</th>
+            <th scope="col">Errors</th>
+            <th scope="col">Seconds</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for stage in latest_run.stages %}
+          <tr>
+            <td>{{ stage.stage }}</td>
+            <td>{{ stage.records_in }}</td>
+            <td>{{ stage.records_out }}</td>
+            <td>
+              <span class="pipeline-status pipeline-status--{{ stage.status }}">
+                {{ stage.status|title }}
+              </span>
+            </td>
+            <td class="pipeline-error">{{ stage.errors or "—" }}</td>
+            <td>{{ "%.4f"|format(stage.seconds) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}
+  <p class="pipeline-empty">No pipeline runs have been recorded yet.</p>
+  {% endif %}
+
+  {% if older_runs %}
+  <section class="pipeline-history" aria-labelledby="older-runs-heading">
+    <h3 id="older-runs-heading">Older runs</h3>
+    <div class="pipeline-history-scroll" id="pipeline-history-scroll"
+         role="region" tabindex="0" aria-label="Scrollable history of older pipeline runs">
+      <table class="pipeline-stage-table pipeline-history-table">
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col">Records in</th>
+            <th scope="col">Records out</th>
+            <th scope="col">Status</th>
+            <th scope="col">Errors</th>
+            <th scope="col">Seconds</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for run in older_runs %}
+          <tr class="pipeline-history-run">
+            <th colspan="6" scope="rowgroup">
+              Run at {{ run.ran_at }} UTC · {{ run.status|title }} ·
+              {{ run.records_in }} in / {{ run.records_out }} out ·
+              {{ "%.4f"|format(run.seconds) }} seconds total
+            </th>
+          </tr>
+          {% for stage in run.stages %}
+          <tr>
+            <td>{{ stage.stage }}</td>
+            <td>{{ stage.records_in }}</td>
+            <td>{{ stage.records_out }}</td>
+            <td>
+              <span class="pipeline-status pipeline-status--{{ stage.status }}">
+                {{ stage.status|title }}
+              </span>
+            </td>
+            <td class="pipeline-error">{{ stage.errors or "—" }}</td>
+            <td>{{ "%.4f"|format(stage.seconds) }}</td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true });
+</script>
 {% endblock %}

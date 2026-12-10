@@ -19,6 +19,47 @@ from routes.common import (
 )
 
 
+def group_pipeline_runs(rows):
+    legacy_runs, precise_runs, legacy_stages = [], {}, []
+    for row in rows:
+        stage = dict(row)
+        run_at = stage["ran_at"] or ""
+        if "." in run_at:
+            if legacy_stages:
+                legacy_runs.append(legacy_stages)
+                legacy_stages = []
+            precise_runs.setdefault(run_at, []).append(stage)
+        else:
+            if legacy_stages and stage["stage"] == "Acquire":
+                legacy_runs.append(legacy_stages)
+                legacy_stages = []
+            legacy_stages.append(stage)
+
+    if legacy_stages:
+        legacy_runs.append(legacy_stages)
+
+    grouped = legacy_runs + list(precise_runs.values())
+    runs = []
+    for stages in grouped:
+        stages.sort(key=lambda stage: stage["id"])
+        runs.append(
+            {
+                "id": stages[-1]["id"],
+                "ran_at": stages[0]["ran_at"],
+                "status": (
+                    "failed"
+                    if any(stage["status"] == "failed" for stage in stages)
+                    else "done"
+                ),
+                "records_in": stages[0]["records_in"],
+                "records_out": stages[-1]["records_out"],
+                "seconds": sum(stage["seconds"] or 0 for stage in stages),
+                "stages": stages,
+            }
+        )
+    return sorted(runs, key=lambda run: run["id"], reverse=True)
+
+
 def init(app):
     @app.route("/admin/<tab>")
     @admin_only
@@ -37,6 +78,11 @@ def init(app):
             ),
         }
         logs, failed = [], []
+        runs = []
+        if tab == "pipeline":
+            runs = group_pipeline_runs(
+                q("SELECT * FROM pipeline_runs ORDER BY id ASC")
+            )
         if tab == "logs":
             logs = q(
                 """SELECT d.*,c.code,c.seminar_id,u.name,u.email,s.title AS seminar_title
@@ -62,7 +108,8 @@ def init(app):
             seminars=q("SELECT * FROM seminars ORDER BY id DESC"),
             people=people,
             participant_stats=participant_stats,
-            runs=q("SELECT * FROM pipeline_runs ORDER BY id DESC LIMIT 15"),
+            latest_run=runs[0] if runs else None,
+            older_runs=runs[1:],
         )
 
     @app.post("/admin/check")

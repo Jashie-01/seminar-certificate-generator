@@ -7,6 +7,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added an admin pipeline diagram and grouped stage results, with older runs in a scrollable history.
 - Added a participant Profile page to view and edit a participant's name, sign-in email, and organization.
 - Added a Profile link after Events in the participant navigation.
 - Added a compact responsive floating HTML certificate-template preview with a blurred backdrop and a single X exit, without a text header; its accessible label clarifies that it is not the issued certificate image.
@@ -29,6 +30,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Count CSV data rows as Acquire inputs and document Serve as the REST API and pages, without adding a pipeline stage or database column.
 - Moved the admin verification heading into its form card, removed the page description, and right-aligned Verify.
 - Applied compact circular verification result icons to the admin verification page.
 - Refined certificates with larger typography and logo, borderless accents, a lower-left QR, and an underline below the participant name.
