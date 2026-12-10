@@ -2,12 +2,25 @@
 {% block content %}
 {% from "components/modal.html" import modal %}
 {% set admin = g.user and g.user.role=='admin' %}
-{% if admin %}<form class="box" method="post" action="/seminars"><input type="hidden" name="csrf" value="{{ session.csrf }}"><h2>New free event</h2>
+{% if admin %}<form class="box" method="post" action="/seminars"><input type="hidden" name="csrf" value="{{ session.csrf }}"><h2>New event</h2>
 <label class="field-label" for="event-title">Event title</label><input id="event-title" name="title" placeholder="e.g. Python Seminar" required>
 <label class="field-label" for="event-date">Event date</label><input id="event-date" type="date" name="date" required>
-<label class="field-label" for="event-hours">Duration (hours)</label><input id="event-hours" type="number" name="hours" value="4" min="1"><button>Save event</button></form>{% endif %}
-<section class="box scroll"><h2>Events</h2><table><tr><th>Title</th><th>Date</th><th>Hours</th>{% if admin %}<th>Actions</th>{% endif %}</tr>
-{% for s in seminars %}<tr><td>{{ s.title }}</td><td>{{ s.date }}</td><td>{{ s.hours|int }}</td>{% if admin %}<td class="event-actions">
+<label class="field-label" for="event-hours">Duration (hours)</label><input id="event-hours" type="number" name="hours" value="4" min="1">
+<div class="event-form-actions"><button type="submit">Save event</button></div></form>{% endif %}
+<section class="box"><h2>Events</h2>
+<div class="events-search">
+<div class="events-search-controls">
+<input id="event-search" type="search" placeholder="Search by title, date, or hours" aria-label="Search events by title, date, or hours" aria-describedby="event-search-status">
+<select id="event-date-filter" aria-label="Filter events by date" aria-describedby="event-search-status">
+<option value="all">All dates</option>
+<option value="upcoming">Upcoming</option>
+<option value="past">Past</option>
+</select>
+</div>
+<p id="event-search-status" class="events-search-status" aria-live="polite">Showing all {{ seminars|length }} events</p>
+</div>
+<div class="scroll events-scroll{% if seminars|length > 8 %} events-scrollable{% endif %}"{% if seminars|length > 8 %} role="region" tabindex="0" aria-label="Scrollable events list"{% endif %}><table id="events-table"><thead><tr><th>Title</th><th>Date</th><th>Hours</th>{% if admin %}<th>Actions</th>{% endif %}</tr></thead><tbody>
+{% for s in seminars %}<tr data-event-row data-search="{{ s.title }} {{ s.date }} {{ s.hours|int }}" data-event-date="{{ s.date }}"><td>{{ s.title }}</td><td>{{ s.date }}</td><td>{{ s.hours|int }}</td>{% if admin %}<td class="event-actions">
 <div class="event-action-buttons"><button type="button" class="modal-trigger" data-modal-open="edit-event-{{ s.id }}">Edit</button>
 <form class="event-delete-form" method="post" action="/seminars/{{ s.id }}/delete" onsubmit="return confirm('Delete this record and its certificates?')"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">Delete</button></form></div>
 {% call modal("edit-event-" ~ s.id, "Edit event") %}
@@ -16,7 +29,9 @@
 <label class="field-label" for="edit-date-{{ s.id }}">Event date</label><input id="edit-date-{{ s.id }}" type="date" name="date" value="{{ s.date }}" required>
 <label class="field-label" for="edit-hours-{{ s.id }}">Duration (hours)</label><input id="edit-hours-{{ s.id }}" type="number" step="any" name="hours" value="{{ s.hours }}"><div class="modal-actions"><button class="modal-submit">Save changes</button></div></form>
 {% endcall %}
-</td>{% endif %}</tr>{% endfor %}</table></section>
+</td>{% endif %}</tr>{% endfor %}
+<tr data-no-results{% if seminars %} hidden{% endif %}><td colspan="{{ 4 if admin else 3 }}">{% if seminars %}No events match your search.{% else %}No events have been added yet.{% endif %}</td></tr>
+</tbody></table></div></section>
 {% endblock %}
 
-{% block scripts %}{% if g.user and g.user.role=='admin' %}<script src="/static/js/modal.js" defer></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="/static/js/events-search.js" defer></script>{% if g.user and g.user.role=='admin' %}<script src="/static/js/modal.js" defer></script>{% endif %}{% endblock %}

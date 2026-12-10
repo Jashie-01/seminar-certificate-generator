@@ -42,11 +42,11 @@ class StageTests(unittest.TestCase):
 class WebTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
-        path = os.path.join(self.dir.name, "t.db")
-        con = connect(path)
+        self.db_path = os.path.join(self.dir.name, "t.db")
+        con = connect(self.db_path)
         seed(con)
         con.close()
-        self.client = create_app(path, testing=True).test_client()
+        self.client = create_app(self.db_path, testing=True).test_client()
 
     def tearDown(self):
         self.dir.cleanup()
@@ -89,6 +89,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(events_page.status_code, 200)
         for field in ("event-title", "event-date", "event-hours", "edit-title-1", "edit-date-1", "edit-hours-1"):
             self.assertIn(f'for="{field}"'.encode(), events_page.data)
+        self.assertIn(b'<div class="event-form-actions"><button type="submit">Save event</button></div>', events_page.data)
         self.assertIn(b'data-modal-open="edit-event-1"', events_page.data)
         self.assertIn(b'<dialog class="app-modal" id="edit-event-1"', events_page.data)
         self.assertIn(b'action="/seminars/1/edit"', events_page.data)
@@ -106,6 +107,40 @@ class WebTests(unittest.TestCase):
             self.assertNotIn(b'class="participant-footer"', response.data)
         self.assertEqual(self.client.post("/seminars/1/delete").status_code, 302)
         self.assertEqual(self.client.post("/participants/22/delete").status_code, 302)
+
+    def test_events_scroll_after_eight_rows(self):
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        con = connect(self.db_path)
+        con.execute("DELETE FROM seminars WHERE id > 8")
+        con.commit()
+        con.close()
+
+        page = self.client.get("/events")
+        self.assertNotIn(b"events-scrollable", page.data)
+        self.assertNotIn(b'tabindex="0"', page.data)
+
+        self.client.post("/seminars", data={"title": "Seminar 9", "date": "2026-12-10", "hours": "4"})
+        page = self.client.get("/events")
+        self.assertIn(b"events-scrollable", page.data)
+        self.assertIn(b'tabindex="0" aria-label="Scrollable events list"', page.data)
+
+    def test_events_live_search_markup(self):
+        page = self.client.get("/events")
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn(b'<label class="field-label" for="event-search">', page.data)
+        self.assertIn(b'aria-label="Search events by title, date, or hours"', page.data)
+        self.assertIn(b'type="search" placeholder="Search by title, date, or hours"', page.data)
+        self.assertIn(b'data-search="Python Seminar 1 2026-11-01 4"', page.data)
+        self.assertIn(b'data-event-date="2026-11-01"', page.data)
+        self.assertIn(b'id="event-date-filter"', page.data)
+        self.assertIn(b'<option value="upcoming">Upcoming</option>', page.data)
+        self.assertIn(b'<option value="past">Past</option>', page.data)
+        self.assertIn(b'data-no-results', page.data)
+        self.assertIn(b'/static/js/events-search.js', page.data)
+        script = self.client.get("/static/js/events-search.js")
+        self.assertEqual(script.status_code, 200)
+        self.assertIn(b'addEventListener("input"', script.data)
+        self.assertIn(b'addEventListener("change"', script.data)
 
     def test_attendee_csv_template_download(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})

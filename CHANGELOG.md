@@ -24,6 +24,10 @@ Keep entries concise and mention relevant tests when applicable.
 - Replaced the full footer on signed-in participant pages with a compact support link.
 - Replaced inline event editing dropdowns with a reusable, responsive modal.
 - Kept event Edit and Delete actions in a single row.
+- Added a sticky-header scroll area for event lists exceeding eight rows.
+- Added live event filtering by title, date, and hours.
+- Removed the visible event-search label, expanded the search controls to table width, and added upcoming/past date filters.
+- Right-aligned the admin event form's Save event button.
 
 ### Fixed
 
