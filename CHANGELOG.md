@@ -7,6 +7,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added separate Render seed passwords for sample admin and participant accounts, and documented free-tier data persistence limits.
 - Added a required confirm-password field to registration with server-side matching validation.
 - Added an admin pipeline diagram and grouped stage results, with older runs in a scrollable history.
 - Added a participant Profile page to view and edit a participant's name, sign-in email, and organization.

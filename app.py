@@ -12,6 +12,20 @@ load_dotenv()
 
 
 def create_app(db_path="sertipy.db", testing=False):
+    seed_admin_password = os.getenv("SEED_ADMIN_PASSWORD")
+    seed_participant_password = os.getenv("SEED_PARTICIPANT_PASSWORD")
+    if not testing and os.getenv("RENDER") == "true":
+        required = {
+            "SECRET_KEY": os.getenv("SECRET_KEY"),
+            "SEED_ADMIN_PASSWORD": seed_admin_password,
+            "SEED_PARTICIPANT_PASSWORD": seed_participant_password,
+        }
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            raise RuntimeError(
+                "Set required Render environment variables: " + ", ".join(missing)
+            )
+
     app = Flask(__name__)
     app.add_template_filter(format_philippines_time, "philippines_time")
     app.config.update(
@@ -26,7 +40,11 @@ def create_app(db_path="sertipy.db", testing=False):
     )
     con = connect(db_path)
     if not testing:
-        seed(con)
+        seed(
+            con,
+            admin_password=seed_admin_password,
+            participant_password=seed_participant_password,
+        )
     con.close()
 
     @app.before_request

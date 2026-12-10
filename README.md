@@ -6,10 +6,15 @@ Batch seminar certificates with verification.
     .venv\Scripts\activate        (macOS/Linux: source .venv/bin/activate)
     pip install -r requirements.txt
     python -m unittest discover -s tests -v
+    python -m scripts.seed
     flask --app app run --debug
 
-Test logins: admin1@example.com or participant1@example.com, password Test1234!
-Render: build `pip install -r requirements.txt`, start `gunicorn app:app`, and configure `SECRET_KEY`, `BREVO_API_KEY`, `SENDER_EMAIL`, and `PUBLIC_BASE_URL`.
+Local sample logins: `admin1@example.com` and `participant1@example.com`, password `Test1234!`. Render requires separate `SEED_ADMIN_PASSWORD` and `SEED_PARTICIPANT_PASSWORD` values; the deployed app will not start without them and `SECRET_KEY`.
+
+## Render demo deployment
+Create a Python web service connected to this repository. Use build command `pip install -r requirements.txt` and start command `gunicorn app:app`. Set `SECRET_KEY`, `SEED_ADMIN_PASSWORD`, `SEED_PARTICIPANT_PASSWORD`, `BREVO_API_KEY`, and `SENDER_EMAIL`; set `PUBLIC_BASE_URL` to the service URL after Render assigns it. Never put these secrets in Git or share them in chat. The app creates sample data on first startup.
+
+The free service stores SQLite on an ephemeral filesystem. Restarts and redeploys can erase user-created data; the app then recreates sample data. Use this free deployment for a demo with sample data only, not for real participant records.
 
 ## Participant management
 Admins can upload a CSV for batch certificate creation or add one participant to a selected seminar from the Participants page. Individual additions use the same CSV pipeline stages and create a certificate. Batch certificate emails link to the password setup page, where participants can request a separate, one-time link to set or reset their password; it expires after 24 hours. Individual additions email the one-time setup link directly. Sandbox mode simulates email delivery.

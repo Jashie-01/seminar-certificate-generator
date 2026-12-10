@@ -2,6 +2,7 @@ import io, os, sqlite3, tempfile, unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import requests
+from werkzeug.security import check_password_hash
 from app import create_app
 from db import connect
 from pipeline.stages import (
@@ -105,6 +106,50 @@ class DatabaseMigrationTests(unittest.TestCase):
         self.assertNotIn("student_id", columns)
         self.assertEqual(participant["name"], "Ari Sample")
         self.assertEqual(participant["college"], "PSU")
+
+
+class SeedTests(unittest.TestCase):
+    def test_seed_accepts_separate_admin_and_participant_passwords(self):
+        con = connect(":memory:")
+        seed(
+            con,
+            admin_password="private-admin-password",
+            participant_password="private-participant-password",
+        )
+        admin = con.execute(
+            "SELECT password FROM users WHERE email='admin1@example.com'"
+        ).fetchone()
+        participant = con.execute(
+            "SELECT password FROM users WHERE email='participant1@example.com'"
+        ).fetchone()
+        con.close()
+
+        self.assertTrue(
+            check_password_hash(admin["password"], "private-admin-password")
+        )
+        self.assertFalse(
+            check_password_hash(admin["password"], "private-participant-password")
+        )
+        self.assertTrue(
+            check_password_hash(
+                participant["password"], "private-participant-password"
+            )
+        )
+
+    def test_render_startup_requires_secret_and_seed_passwords(self):
+        with patch.dict(
+            os.environ,
+            {
+                "RENDER": "true",
+                "SECRET_KEY": "",
+                "SEED_ADMIN_PASSWORD": "",
+                "SEED_PARTICIPANT_PASSWORD": "",
+            },
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError, "required Render environment variables"
+            ):
+                create_app(testing=False)
 
 
 class StageTests(unittest.TestCase):
