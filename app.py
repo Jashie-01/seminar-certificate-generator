@@ -6,12 +6,14 @@ from dotenv import load_dotenv
 from db import connect
 from scripts.seed import seed
 from routes import admin, api, auth, participant
+from routes.common import format_philippines_time
 
 load_dotenv()
 
 
 def create_app(db_path="sertipy.db", testing=False):
     app = Flask(__name__)
+    app.add_template_filter(format_philippines_time, "philippines_time")
     app.config.update(
         SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
         TESTING=testing,

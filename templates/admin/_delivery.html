@@ -52,7 +52,7 @@
           <th>Code</th>
           <th>Seminar</th>
           <th>Status</th>
-          <th>Time (UTC)</th>
+          <th>Time (PHT, UTC+8)</th>
           <th>Actions</th>
         </tr>
       </thead>
@@ -75,7 +75,7 @@
             <span class="pill {{ 'bad' if r.status == 'Failed' else 'ok' }}"
                   title="{{ r.reason or '' }}">{{ r.status or 'Unknown' }}</span>
           </td>
-          <td>{{ r.sent_at }}</td>
+          <td>{{ r.sent_at|philippines_time }}</td>
           <td>
             <div class="delivery-log-actions">
               <button type="button" class="modal-trigger"
@@ -116,7 +116,7 @@
     <dt>Reason</dt>
     <dd>{{ r.reason or 'No delivery reason recorded.' }}</dd>
   </div>
-  <div><dt>Time (UTC)</dt><dd>{{ r.sent_at or 'Not recorded' }}</dd></div>
+  <div><dt>Time (PHT, UTC+8)</dt><dd>{{ r.sent_at|philippines_time }}</dd></div>
 </dl>
 <div class="modal-actions delivery-details-actions">
   {% if r.status == 'Failed' %}

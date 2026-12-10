@@ -22,7 +22,7 @@ flowchart LR
     <div class="pipeline-run-heading">
       <div>
         <h3 id="latest-run-heading">Latest run</h3>
-        <p>Run at {{ latest_run.ran_at }} UTC</p>
+        <p>Run at {{ latest_run.ran_at|philippines_time }}</p>
       </div>
       <span class="pipeline-status pipeline-status--{{ latest_run.status }}">
         {{ latest_run.status|title }}
@@ -87,7 +87,7 @@ flowchart LR
           {% for run in older_runs %}
           <tr class="pipeline-history-run">
             <th colspan="6" scope="rowgroup">
-              Run at {{ run.ran_at }} UTC · {{ run.status|title }} ·
+              Run at {{ run.ran_at|philippines_time }} · {{ run.status|title }} ·
               {{ run.records_in }} in / {{ run.records_out }} out ·
               {{ "%.4f"|format(run.seconds) }} seconds total
             </th>

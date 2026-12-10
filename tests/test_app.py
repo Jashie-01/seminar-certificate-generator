@@ -15,6 +15,7 @@ from pipeline.stages import (
 )
 from pipeline.run import run_pipeline
 from routes.admin import group_pipeline_runs
+from routes.common import format_philippines_time
 from services import certificate, mailer
 from services.password_setup import (
     TOKEN_LIFETIME,
@@ -25,6 +26,24 @@ from services.password_setup import (
 from scripts.seed import seed
 
 ROW = {"name": " ana  cruz ", "email": "ANA@x.com"}
+
+
+class TimeFormattingTests(unittest.TestCase):
+    def test_utc_timestamp_displays_in_philippines_time_with_am_pm(self):
+        self.assertEqual(
+            format_philippines_time("2026-12-10 21:11:12"),
+            "Dec 11, 2026, 5:11:12 AM PHT",
+        )
+
+    def test_midnight_and_noon_use_the_12_hour_clock(self):
+        self.assertEqual(
+            format_philippines_time("2026-12-10 04:00:00"),
+            "Dec 10, 2026, 12:00:00 PM PHT",
+        )
+        self.assertEqual(
+            format_philippines_time("2026-12-10 16:00:00"),
+            "Dec 11, 2026, 12:00:00 AM PHT",
+        )
 
 
 class DatabaseMigrationTests(unittest.TestCase):
@@ -293,6 +312,7 @@ class WebTests(unittest.TestCase):
             response.data,
         )
         self.assertIn(b"Serve: REST API and pages", response.data)
+        self.assertIn(b" PHT", response.data)
 
     def test_failed_delivery_modal_can_resend_but_simulated_delivery_cannot(self):
         con = connect(self.db_path)
@@ -365,6 +385,24 @@ class WebTests(unittest.TestCase):
         details_modal = page.data.split(b'id="delivery-details-1"', 1)[1]
         details_modal = details_modal.split(b"</dialog>", 1)[0]
         self.assertIn(b'class="btn delivery-certificate-link"', details_modal)
+
+    def test_delivery_log_displays_philippines_time_and_keeps_utc_filter_value(self):
+        con = connect(self.db_path)
+        con.execute(
+            "UPDATE deliveries SET sent_at=? WHERE id=1",
+            ("2026-12-10 21:11:12",),
+        )
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/logs")
+
+        self.assertIn(b"Time (PHT, UTC+8)", page.data)
+        self.assertIn(b"Dec 11, 2026, 5:11:12 AM PHT", page.data)
+        self.assertIn(b'data-sent-at="2026-12-10 21:11:12"', page.data)
 
     def test_delivery_details_modal_keeps_long_values_readable(self):
         long_name = "Participant With An Exceptionally Long Display Name"

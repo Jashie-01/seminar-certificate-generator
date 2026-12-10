@@ -1,12 +1,28 @@
 """Shared helpers for all routes."""
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from flask import abort, current_app, g, jsonify, render_template, request
 
 CERTS = """SELECT c.code,u.name,u.id user_id,u.email,c.id cert_id,s.title,s.date,s.hours,s.template,
  s.signatory1_name,s.signatory1_title,s.signatory2_name,s.signatory2_title FROM certificates c
  JOIN users u ON u.id=c.user_id JOIN seminars s ON s.id=c.seminar_id"""
+
+PHILIPPINES_TIMEZONE = timezone(timedelta(hours=8), "PHT")
+
+
+def format_philippines_time(value):
+    if not value:
+        return "Not recorded"
+    timestamp = datetime.fromisoformat(str(value))
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    local_time = timestamp.astimezone(PHILIPPINES_TIMEZONE)
+    hour = local_time.strftime("%I").lstrip("0")
+    return (
+        f"{local_time:%b %d, %Y}, {hour}:"
+        f"{local_time:%M:%S %p} PHT"
+    )
 
 
 def parse_seminar(data):

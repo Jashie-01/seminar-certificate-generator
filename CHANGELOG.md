@@ -30,6 +30,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Display pipeline and delivery timestamps in Philippine time with a 12-hour AM/PM format while retaining UTC storage.
 - Count CSV data rows as Acquire inputs and document Serve as the REST API and pages, without adding a pipeline stage or database column.
 - Moved the admin verification heading into its form card, removed the page description, and right-aligned Verify.
 - Applied compact circular verification result icons to the admin verification page.
