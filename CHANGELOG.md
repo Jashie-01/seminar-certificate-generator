@@ -28,6 +28,14 @@ Keep entries concise and mention relevant tests when applicable.
 - Added live event filtering by title, date, and hours.
 - Removed the visible event-search label, expanded the search controls to table width, and added upcoming/past date filters.
 - Right-aligned the admin event form's Save event button.
+- Render certificate verification results within the landing page after submitting a code.
+- Submit certificate verification without reloading or changing the user's scroll position.
+- Place the Verify button beside the certificate code input.
+- Show circular check and X icons for valid and invalid certificate results.
+- Match verification icons to the solid-color reference design.
+- Replace the participant identity line with a mobile hamburger menu for participant navigation.
+- Remove the border from mobile hamburger icons.
+- Style the participant mobile menu as a full-width, left-aligned dropdown.
 
 ### Fixed
 
@@ -36,3 +44,4 @@ Keep entries concise and mention relevant tests when applicable.
 ### Removed
 
 - Hid the shared footer on login and registration pages.
+- Removed the standalone certificate verification template.

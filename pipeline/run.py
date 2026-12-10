@@ -1,7 +1,9 @@
 """Run all stages and log each one. CLI: python -m pipeline.run"""
+
 import time
 from db import connect
 from pipeline.stages import Acquire, Validate, Clean, Process, Store, PipelineError
+
 
 def run_pipeline(con, text, seminar_id):
     data, log = text, []
@@ -14,18 +16,32 @@ def run_pipeline(con, text, seminar_id):
             _save(con, name, count_in, 0, str(exc), start, "failed")
             raise
         else:
-            _save(con, name, count_in, len(data), "; ".join(stage.errors), start, "done")
+            _save(
+                con, name, count_in, len(data), "; ".join(stage.errors), start, "done"
+            )
             log.append((name, count_in, len(data), stage.errors))
         finally:
             con.commit()
     return log
 
+
 def _save(con, name, count_in, count_out, errors, start, status):
-    con.execute("INSERT INTO pipeline_runs(stage,records_in,records_out,errors,seconds,status) VALUES(?,?,?,?,?,?)",
-                (name, count_in, count_out, errors, round(time.perf_counter() - start, 4), status))
+    con.execute(
+        "INSERT INTO pipeline_runs(stage,records_in,records_out,errors,seconds,status) VALUES(?,?,?,?,?,?)",
+        (
+            name,
+            count_in,
+            count_out,
+            errors,
+            round(time.perf_counter() - start, 4),
+            status,
+        ),
+    )
+
 
 if __name__ == "__main__":
     from scripts.seed import seed
+
     con = connect("sertipy.db")
     seed(con)
     with open("data/raw/participants.csv", encoding="utf-8") as f:

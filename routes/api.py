@@ -1,7 +1,9 @@
 """Api routes."""
+
 from datetime import date
 from flask import g, jsonify, request
 from routes.common import parse_seminar, q
+
 
 def init(app):
     @app.route("/api/seminars", methods=["GET", "POST"])
@@ -25,10 +27,14 @@ def init(app):
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
         if sid is None:
-            sid = g.db.execute("INSERT INTO seminars(title,date,hours) VALUES(?,?,?)", values).lastrowid
+            sid = g.db.execute(
+                "INSERT INTO seminars(title,date,hours) VALUES(?,?,?)", values
+            ).lastrowid
             status = 201
         else:
-            g.db.execute("UPDATE seminars SET title=?,date=?,hours=? WHERE id=?", (*values, sid))
+            g.db.execute(
+                "UPDATE seminars SET title=?,date=?,hours=? WHERE id=?", (*values, sid)
+            )
             status = 200
         g.db.commit()
         return jsonify(id=sid), status
