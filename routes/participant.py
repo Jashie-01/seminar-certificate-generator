@@ -11,6 +11,19 @@ from routes.common import CERTS, q, page
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 def init(app):
+    def participant_dashboard(code=""):
+        certs = q(CERTS + " WHERE u.id=? ORDER BY s.date DESC", g.user["id"])
+        verification_cert = (
+            g.db.execute(CERTS + " WHERE c.code=?", (code,)).fetchone() if code else None
+        )
+        return page(
+            "dashboard",
+            certs=certs,
+            hours=sum(c["hours"] for c in certs),
+            code=code,
+            verification_cert=verification_cert,
+        )
+
     @app.route("/")
     def home():
         if not g.user:
@@ -79,7 +92,11 @@ def init(app):
     def verify():
         code = request.args.get("code", "").strip().upper()
         cert = g.db.execute(CERTS + " WHERE c.code=?", (code,)).fetchone()
-        return page("landing", code=code, cert=cert)
+        if g.user and g.user["role"] == "participant":
+            if code:
+                return redirect(url_for("home", code=code, _anchor="verify-code"))
+            return redirect(url_for("home", _anchor="verify-code"))
+        return page("landing", code=code, cert=cert, verify_only=True)
 
     @app.route("/certificates/<code>.pdf")
     def download(code):

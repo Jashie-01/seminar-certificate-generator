@@ -41,6 +41,16 @@ Keep entries concise and mention relevant tests when applicable.
 - Kept event and participant Edit/Delete actions in a single row.
 - Expanded event search controls to the table width.
 - Right-aligned the admin event form's Save event button.
+- Render certificate verification results within the landing page after submitting a code.
+- Submit certificate verification without reloading or changing the user's scroll position.
+- Place the Verify button beside the certificate code input.
+- Show circular check and X icons for valid and invalid certificate results.
+- Match verification icons to the solid-color reference design.
+- Replace the participant identity line with a mobile hamburger menu for participant navigation.
+- Remove the border from mobile hamburger icons.
+- Style the participant mobile menu as a full-width, left-aligned dropdown.
+- Keep authenticated participants on their dashboard when verifying certificates; send logged-out visitors to public verification.
+- Preserve the dashboard scroll position when an authenticated participant submits a certificate code.
 - Moved the participant CSV upload link into a button at the top-right of the card.
 - Prevented participant table values from wrapping by truncating overflow with ellipses.
 - Placed the Verify button beside the certificate code input.

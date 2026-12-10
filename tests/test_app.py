@@ -356,7 +356,7 @@ class WebTests(unittest.TestCase):
             "/login",
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
-        for url in ("/", "/events", "/verify"):
+        for url in ("/", "/events"):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertIn(b"/static/landing.css", response.data)
@@ -365,6 +365,7 @@ class WebTests(unittest.TestCase):
             self.assertIn(b"Open participant navigation", header)
             for label in (b"Dashboard", b"My Certificates", b"Verify Code", b"Events"):
                 self.assertIn(label, header)
+            self.assertIn(b'href="/#verify-code"', header)
             self.assertIn(b'action="/logout"', header)
             self.assertNotIn(b'class="user-identity"', header)
             self.assertIn(b'class="participant-footer"', response.data)
@@ -376,6 +377,8 @@ class WebTests(unittest.TestCase):
                 self.assertIn(b'name="student_id"', response.data)
             if url == "/":
                 dashboard = response.data
+        self.assertIn(b'id="verify-code"', dashboard)
+        self.assertIn(b'action="/verify"', dashboard)
         profile_start = dashboard.index(b'class="profile-banner"')
         summary_start = dashboard.index(b'class="box dashboard-summary"')
         certificates_start = dashboard.index(b'class="box dashboard-certificates"')
@@ -497,11 +500,13 @@ class WebTests(unittest.TestCase):
 
         valid = self.client.get("/verify?code=CERT-2026-SAMPLE01")
         self.assertIn(b'data-view="landing"', valid.data)
-        self.assertIn(b'action="/verify#verify"', valid.data)
+        self.assertIn(b'verify-only"', valid.data)
+        self.assertIn(b'action="/verify"', valid.data)
         self.assertIn(b'class="verification-controls"', valid.data)
         self.assertIn(b'class="verification-result-icon"', valid.data)
         self.assertIn(b"visually-hidden", valid.data)
         self.assertIn(b"Juan dela Cruz", valid.data)
+        self.assertNotIn(b"Your seminar certificates", valid.data)
 
         invalid = self.client.get("/verify?code=CERT-2026-UNKNOWN")
         self.assertIn(b"verification-result--invalid", invalid.data)

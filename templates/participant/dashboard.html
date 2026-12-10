@@ -80,6 +80,28 @@
     <button type="submit" class="ghost">Verify</button>
     <small>Public verification page, QR enabled</small>
   </form>
+
+  {% if verification_cert %}
+  <p class="box verification-result verification-result--success" role="status" data-verification-result>
+    <span class="verification-result-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m7 12 3.2 3.2L17 8.5"/>
+      </svg>
+    </span>
+    <span class="visually-hidden">Certificate verified.</span>
+    <span>{{ verification_cert.name }} attended {{ verification_cert.title }} on {{ verification_cert.date }}.</span>
+  </p>
+  {% elif code %}
+  <p class="box verification-result verification-result--invalid" role="alert" data-verification-result>
+    <span class="verification-result-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <path d="m8 8 8 8M16 8l-8 8"/>
+      </svg>
+    </span>
+    <span class="visually-hidden">Certificate not verified.</span>
+    <span>No certificate has the code {{ code }}. Check the spelling.</span>
+  </p>
+  {% endif %}
 </div>
 
 {% endblock %}

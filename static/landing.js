@@ -22,6 +22,8 @@ if (verificationForm) {
   verificationForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
     const code = verificationForm.elements.namedItem("code").value.trim();
     const url = new URL(verificationForm.action, window.location.href);
     url.hash = "";
@@ -78,6 +80,7 @@ if (verificationForm) {
       }
     } finally {
       submitButton.disabled = false;
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
     }
   });
 }
