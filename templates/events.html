@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
-{% set admin = g.user and g.user.role=='admin' %}
-{% if admin %}<form class="box" method="post" action="/seminars"><input type="hidden" name="csrf" value="{{ session.csrf }}"><h2>New free event</h2><input name="title" aria-label="Title" placeholder="Title" required><input type="date" name="date" aria-label="Date" required><input type="number" name="hours" aria-label="Hours" value="4" min="1"><button>Save event</button></form>{% endif %}
-<section class="box scroll"><h2>Events</h2><table><tr><th>Title</th><th>Date</th><th>Hours</th>{% if admin %}<th>Actions</th>{% endif %}</tr>
-{% for s in seminars %}<tr><td>{{ s.title }}</td><td>{{ s.date }}</td><td>{{ s.hours|int }}</td>{% if admin %}<td><details><summary>Edit</summary>
-<form method="post" action="/seminars/{{ s.id }}/edit"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input name="title" aria-label="Title" value="{{ s.title }}" required><input type="date" name="date" aria-label="Date" value="{{ s.date }}" required><input type="number" step="any" name="hours" aria-label="Hours" value="{{ s.hours }}"><button>Save changes</button></form></details>
-<form method="post" action="/seminars/{{ s.id }}/delete" onsubmit="return confirm('Delete this record and its certificates?')"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">Delete</button></form></td>{% endif %}</tr>{% endfor %}</table></section>
+    {% set admin = g.user and g.user.role=='admin' %}
+    {% if admin %}<form class="box" method="post" action="/seminars"><input type="hidden" name="csrf" value="{{ session.csrf }}"><h2>New free event</h2><input name="title" aria-label="Title" placeholder="Title" required><input type="date" name="date" aria-label="Date" required><input type="number" name="hours" aria-label="Hours" value="4" min="1"><button>Save event</button></form>{% endif %}
+    <section class="box scroll"><h2>Events</h2><table><tr><th>Title</th><th>Date</th><th>Hours</th>{% if admin %}<th>Actions</th>{% endif %}</tr>
+        {% for s in seminars %}<tr><td>{{ s.title }}</td><td>{{ s.date }}</td><td>{{ s.hours|int }}</td>{% if admin %}<td><details><summary>Edit</summary>
+            <form method="post" action="/seminars/{{ s.id }}/edit"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input name="title" aria-label="Title" value="{{ s.title }}" required><input type="date" name="date" aria-label="Date" value="{{ s.date }}" required><input type="number" step="any" name="hours" aria-label="Hours" value="{{ s.hours }}"><button>Save changes</button></form></details>
+            <form method="post" action="/seminars/{{ s.id }}/delete" onsubmit="return confirm('Delete this record and its certificates?')"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">Delete</button></form></td>{% endif %}</tr>{% endfor %}</table></section>
 {% endblock %}

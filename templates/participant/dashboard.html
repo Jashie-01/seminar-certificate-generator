@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="side"><div>
-<section class="box center"><div class="avatar">{{ g.user.name[0] }}</div><h2>{{ g.user.name }}</h2><span class="pill">ID: {{ g.user.student_id or 'not set' }}</span>
-<p>{{ g.user.college }}<br><small>Registered on {{ g.user.created }}</small></p>
-<div class="stats"><div><b>{{ certs|length }}</b>Seminars attended</div><div><b>{{ certs|length }}</b>Verified certificates</div><div><b>{{ hours|int }}</b>Training hours</div></div></section>
-<form class="box" action="/verify"><h2>Verify certificate code</h2><input name="code" placeholder="CERT-2026-XXXXXX" required><button class="ghost">Verify</button><small>Public verification page, QR enabled</small></form></div>
-<section class="box" id="certs"><h2>My earned certificates</h2><small>{{ certs|length }} issued</small>
-{% for c in certs %}<article><div class="thumb">CERTIFICATE</div><div><h3>{{ c.title }}</h3><small>Issued {{ c.date }} · {{ c.hours|int }} hours</small><p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
-<a class="btn ghost" href="/certificates/{{ c.code }}.pdf">Download PDF</a> <a href="/verify?code={{ c.code }}">View verification link</a></div></article>
-{% else %}<p>No certificates yet. They appear after an organizer issues them.</p>{% endfor %}</section></div>
+    <div class="side"><div>
+        <section class="box center"><div class="avatar">{{ g.user.name[0] }}</div><h2>{{ g.user.name }}</h2><span class="pill">ID: {{ g.user.student_id or 'not set' }}</span>
+            <p>{{ g.user.college }}<br><small>Registered on {{ g.user.created }}</small></p>
+            <div class="stats"><div><b>{{ certs|length }}</b>Seminars attended</div><div><b>{{ certs|length }}</b>Verified certificates</div><div><b>{{ hours|int }}</b>Training hours</div></div></section>
+        <form class="box" action="/verify"><h2>Verify certificate code</h2><input name="code" placeholder="CERT-2026-XXXXXX" required><button class="ghost">Verify</button><small>Public verification page, QR enabled</small></form></div>
+        <section class="box" id="certs"><h2>My earned certificates</h2><small>{{ certs|length }} issued</small>
+            {% for c in certs %}<article><div class="thumb">CERTIFICATE</div><div><h3>{{ c.title }}</h3><small>Issued {{ c.date }} · {{ c.hours|int }} hours</small><p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
+                <a class="btn ghost" href="/certificates/{{ c.code }}.pdf">Download PDF</a> <a href="/verify?code={{ c.code }}">View verification link</a></div></article>
+            {% else %}<p>No certificates yet. They appear after an organizer issues them.</p>{% endfor %}</section></div>
 
 {% endblock %}

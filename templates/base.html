@@ -1,52 +1,163 @@
-{% set adm = g.user and g.user.role=='admin' %}
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SertiPy</title><link rel="icon" type="image/png" href="/static/logo.png"><link rel="stylesheet" href="/static/style.css">{% if not adm %}<link rel="stylesheet" href="/static/landing.css">{% endif %}{% block page_styles %}{% endblock %}</head>
-<body class="{{ 'admin' if adm else 'landing-page' }}" data-view="{{ view }}">
-{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
-<header><a class="brand" href="/"><img src="/static/logo.png" alt=""><span class="brand-name">SertiPy</span></a>
-{% if g.user %}<div class="user-actions"><span class="user-identity">{{ g.user.name }} · {{ g.user.role|title }}</span><form method="post" action="/logout">{{ csrf() }}<button type="submit">Log out</button></form></div>{% elif view == 'landing' %}
-<nav id="landing-nav" class="landing-nav" aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#about">About</a><a href="/verify">Verify</a><a href="#contact">Contact</a></nav>
-<div class="links landing-actions"><button type="button" class="landing-menu-toggle" id="landing-menu-toggle" aria-label="Toggle navigation" aria-controls="landing-nav" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg></button><a class="btn login-link" href="/login">Log in</a><a class="btn signup-link" href="/register"><span class="signup-long">Create account</span><span class="signup-short">Sign up</span></a></div>
-{% else %}<nav class="landing-nav public-nav" aria-label="Main navigation"><a href="/">Home</a><a href="/verify">Verify a certificate</a></nav>
-<div class="links landing-actions"><a class="btn login-link" href="/login">Log in</a><a class="btn signup-link" href="/register"><span class="signup-long">Create account</span><span class="signup-short">Sign up</span></a></div>{% endif %}</header>
-{% if g.user %}<nav {% if not adm %}class="participant-nav" aria-label="Participant navigation"{% endif %}>{% set links = [('/admin/events','Events & Templates'),('/admin/participants','Participants'),('/admin/generator','Batch Generator'),('/admin/logs','Delivery Logs'),('/verify','Verification Lookup'),('/admin/pipeline','System Pipeline')] if adm else [('/','Dashboard'),('/#certs','My Certificates'),('/verify','Verify Code'),('/events','Events')] %}
-{% for url,label in links %}<a href="{{ url }}" {% if url==request.path %}class="on"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}
-{% block hero %}{% endblock %}
-<main>{% block content %}{% endblock %}</main>
-{% block footer %}{% if adm %}<footer>SertiPy · Free seminar certificates</footer>{% elif view not in ('login', 'register') %}
-<footer class="landing-footer">
-  <div class="landing-section-inner">
-    <div class="footer-grid">
-      <div class="footer-brand">
-        <a href="/" class="footer-brand-title"><img src="/static/logo.png" alt="">SertiPy · Seminar Portal</a>
-        <p>A simple way to access and verify your seminar certificates.</p>
+
+{% set adm = g.user and g.user.role == 'admin' %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SertiPy</title>
+    <link rel="icon" type="image/png" href="/static/logo.png">
+    <link rel="stylesheet" href="/static/style.css">
+    {% if not adm %}
+    <link rel="stylesheet" href="/static/landing.css">
+    {% endif %}
+    {% block page_styles %}{% endblock %}
+  </head>
+
+  <body class="{{ 'admin' if adm else 'landing-page' }}" data-view="{{ view }}">
+    {% macro csrf() %}
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    {% endmacro %}
+
+    <header>
+      <a class="brand" href="/">
+        <img src="/static/logo.png" alt="">
+        <span class="brand-name">SertiPy</span>
+      </a>
+
+      {% if g.user %}
+      <div class="user-actions">
+        <span class="user-identity">{{ g.user.name }} · {{ g.user.role|title }}</span>
+        <form method="post" action="/logout">
+          {{ csrf() }}
+          <button type="submit">Log out</button>
+        </form>
       </div>
-      <div class="footer-links">
-        <h2>Explore</h2>
-        {% if g.user %}
-        <a href="/">My dashboard</a>
-        <a href="/events">Events</a>
-        {% else %}
-        <a href="{{ '#how-it-works' if view == 'landing' else '/#how-it-works' }}">How it works</a>
-        <a href="{{ '#about' if view == 'landing' else '/#about' }}">About SertiPy</a>
-        {% endif %}
-        <a href="/verify">Verify a certificate</a>
+
+      {% elif view == 'landing' %}
+      <nav id="landing-nav" class="landing-nav" aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#about">About</a>
+        <a href="#verify">Verify</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <div class="links landing-actions">
+        <button type="button" class="landing-menu-toggle" id="landing-menu-toggle"
+                aria-label="Toggle navigation" aria-controls="landing-nav" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+
+        <a class="btn login-link" href="/login">Log in</a>
+
+        <a class="btn signup-link" href="/register">
+          <span class="signup-long">Create account</span>
+          <span class="signup-short">Sign up</span>
+        </a>
       </div>
-      <div class="footer-links">
-        <h2>Account</h2>
-        {% if g.user %}
-        <a href="/">Your account</a>
-        {% else %}
-        <a href="/register">Create an account</a>
-        <a href="/login">Log in</a>
-        {% endif %}
-        <a href="mailto:{{ config.CONTACT_EMAIL }}">Contact support</a>
+
+      {% else %}
+      <nav class="landing-nav public-nav" aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/#verify">Verify a certificate</a>
+      </nav>
+
+      <div class="links landing-actions">
+        <a class="btn login-link" href="/login">Log in</a>
+        <a class="btn signup-link" href="/register">
+          <span class="signup-long">Create account</span>
+          <span class="signup-short">Sign up</span>
+        </a>
       </div>
-    </div>
-    <div class="footer-bottom">
-      <span>SertiPy · Seminar certificates</span>
-      <span>Access · Download · Verify</span>
-    </div>
-  </div>
-</footer>{% endif %}{% endblock %}
-{% block scripts %}{% endblock %}</body></html>
+      {% endif %}
+    </header>
+
+    {% if g.user %}
+    <nav {% if not adm %}class="participant-nav" aria-label="Participant navigation"{% endif %}>
+      {% set links = [
+        ('/admin/events', 'Events & Templates'),
+        ('/admin/participants', 'Participants'),
+        ('/admin/generator', 'Batch Generator'),
+        ('/admin/logs', 'Delivery Logs'),
+        ('/verify', 'Verification Lookup'),
+        ('/admin/pipeline', 'System Pipeline')
+      ] if adm else [
+        ('/', 'Dashboard'),
+        ('/#certs', 'My Certificates'),
+        ('/verify', 'Verify Code'),
+        ('/events', 'Events')
+      ] %}
+
+      {% for url, label in links %}
+      <a href="{{ url }}" {% if url == request.path %}class="on"{% endif %}>
+        {{ label }}
+      </a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+
+    {% block hero %}{% endblock %}
+
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+
+    {% block footer %}
+    {% if adm %}
+    <footer>SertiPy · Free seminar certificates</footer>
+
+    {% elif view not in ('login', 'register') %}
+    <footer class="landing-footer">
+      <div class="landing-section-inner">
+        <div class="footer-grid">
+
+          <div class="footer-brand">
+            <a href="/" class="footer-brand-title">
+              <img src="/static/logo.png" alt="">SertiPy
+            </a>
+            <p>A simple way to access and verify your seminar certificates.</p>
+          </div>
+
+          <div class="footer-links">
+            <h2>Explore</h2>
+
+            {% if g.user %}
+            <a href="/">My dashboard</a>
+            <a href="/events">Events</a>
+            {% else %}
+            <a href="{{ '#how-it-works' if view == 'landing' else '/#how-it-works' }}">How it works</a>
+            <a href="{{ '#about' if view == 'landing' else '/#about' }}">About SertiPy</a>
+            {% endif %}
+
+            <a href="{{ '#verify' if view == 'landing' else '/#verify' }}">Verify a certificate</a>
+          </div>
+
+          <div class="footer-links">
+            <h2>Account</h2>
+
+            {% if g.user %}
+            <a href="/">Your account</a>
+            {% else %}
+            <a href="/register">Create an account</a>
+            <a href="/login">Log in</a>
+            {% endif %}
+
+            <a href="mailto:{{ config.CONTACT_EMAIL }}">Contact support</a>
+          </div>
+
+        </div>
+
+        <div class="footer-bottom">
+          <span>© 2026 SertiPy. All rights reserved.</span>
+        </div>
+      </div>
+    </footer>
+    {% endif %}
+    {% endblock %}
+
+    {% block scripts %}{% endblock %}
+
+  </body>
+</html>

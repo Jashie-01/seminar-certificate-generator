@@ -1,5 +1,5 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="box scroll"><h2>System pipeline</h2><p>Acquire → Validate → Clean → Process → Store → Deliver</p><table><tr><th>Stage</th><th>In</th><th>Out</th><th>Status</th><th>Errors</th><th>Seconds</th><th>Run at</th></tr>{% for r in runs %}<tr><td>{{ r.stage }}</td><td>{{ r.records_in }}</td><td>{{ r.records_out }}</td><td>{{ r.status }}</td><td>{{ r.errors }}</td><td>{{ r.seconds }}</td><td>{{ r.ran_at }}</td></tr>{% endfor %}</table></section>
+    <section class="box scroll"><h2>System pipeline</h2><p>Acquire → Validate → Clean → Process → Store → Deliver</p><table><tr><th>Stage</th><th>In</th><th>Out</th><th>Status</th><th>Errors</th><th>Seconds</th><th>Run at</th></tr>{% for r in runs %}<tr><td>{{ r.stage }}</td><td>{{ r.records_in }}</td><td>{{ r.records_out }}</td><td>{{ r.status }}</td><td>{{ r.errors }}</td><td>{{ r.seconds }}</td><td>{{ r.ran_at }}</td></tr>{% endfor %}</table></section>
 
 {% endblock %}

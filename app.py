@@ -1,4 +1,5 @@
 """SertiPy web app."""
+
 import os, secrets
 from flask import Flask, abort, g, request, session
 from dotenv import load_dotenv
@@ -8,11 +9,16 @@ from routes import admin, api, auth, participant
 
 load_dotenv()
 
+
 def create_app(db_path="sertipy.db", testing=False):
     app = Flask(__name__)
-    app.config.update(SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32), TESTING=testing,
-                      SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=1_000_000,
-                      CONTACT_EMAIL=os.getenv("CONTACT_EMAIL") or "sertipy@gmail.com")
+    app.config.update(
+        SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
+        TESTING=testing,
+        SESSION_COOKIE_SAMESITE="Lax",
+        MAX_CONTENT_LENGTH=1_000_000,
+        CONTACT_EMAIL=os.getenv("CONTACT_EMAIL") or "sertipy@gmail.com",
+    )
     con = connect(db_path)
     if not testing:
         seed(con)
@@ -21,10 +27,16 @@ def create_app(db_path="sertipy.db", testing=False):
     @app.before_request
     def load():
         g.db = connect(db_path)
-        g.user = g.db.execute("SELECT * FROM users WHERE id=?", (session.get("uid"),)).fetchone()
+        g.user = g.db.execute(
+            "SELECT * FROM users WHERE id=?", (session.get("uid"),)
+        ).fetchone()
         session.setdefault("csrf", secrets.token_hex(16))
-        if (request.method == "POST" and not app.testing and not request.path.startswith("/api/")
-                and request.form.get("csrf") != session["csrf"]):
+        if (
+            request.method == "POST"
+            and not app.testing
+            and not request.path.startswith("/api/")
+            and request.form.get("csrf") != session["csrf"]
+        ):
             abort(400)
 
     @app.teardown_request
@@ -35,6 +47,7 @@ def create_app(db_path="sertipy.db", testing=False):
     for module in (auth, participant, admin, api):
         module.init(app)
     return app
+
 
 app = create_app()
 

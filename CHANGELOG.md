@@ -16,6 +16,11 @@ Keep entries concise and mention relevant tests when applicable.
 - Replaced the account dropdown with a directly visible logout button.
 - Set the public contact email to sertipy@gmail.com.
 - Self-hosted Inter for the UI and generated certificates, with its SIL Open Font License included alongside the font files.
+- Render certificate verification results within the landing page after submitting a code.
+- Submit certificate verification without reloading or changing the user's scroll position.
+- Place the Verify button beside the certificate code input.
+- Show circular check and X icons for valid and invalid certificate results.
+- Match verification icons to the solid-color reference design.
 
 ### Fixed
 
@@ -24,3 +29,4 @@ Keep entries concise and mention relevant tests when applicable.
 ### Removed
 
 - Hid the shared footer on login and registration pages.
+- Removed the standalone certificate verification template.
