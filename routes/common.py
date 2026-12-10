@@ -90,6 +90,7 @@ PAGES = {
     "dashboard": "participant/dashboard",
     "profile": "participant/profile",
     "events": "events",
+    "verify": "verify",
     "participants": "admin/participants",
     "pipeline": "admin/pipeline",
     "generator": "admin/generator",

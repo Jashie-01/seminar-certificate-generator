@@ -54,7 +54,7 @@ if (verificationForm) {
       }
 
       if (!verificationForm.classList.contains("dashboard-verify")) {
-        history.replaceState(null, "", `${url.pathname}?${url.searchParams}#verify`);
+        history.replaceState(null, "", `${url.pathname}?${url.searchParams}`);
       }
       verificationForm.elements.namedItem("code").value = code.toUpperCase();
     } catch (error) {

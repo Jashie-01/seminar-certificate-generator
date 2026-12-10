@@ -2,23 +2,20 @@
 {% extends "base.html" %}
 
 {% block hero %}
-  {% if not verify_only|default(false) %}
   <section class="landing-hero">
     <div class="landing-hero-content">
       <h1>Your seminar certificates,<br><span>all in one place</span></h1>
       <p class="hero-description">Access, download, and share your seminar certificates from your account.</p>
       <div class="hero-actions">
         <a class="btn hero-cta-primary" href="/login">Log in to your account</a>
-        <a class="btn hero-cta-secondary" href="/verify#verify">Verify a certificate</a>
+        <a class="btn hero-cta-secondary" href="/verify">Verify a certificate</a>
       </div>
     </div>
   </section>
-  {% endif %}
 {% endblock %}
 
 {% block content %}
 
-  {% if not verify_only|default(false) %}
   <!-- HOW IT WORKS -->
   <section class="landing-section workflow-section" id="how-it-works">
     <div class="landing-section-inner">
@@ -102,64 +99,6 @@
       </div>
     </div>
   </section>
-  {% endif %}
-
-  <!-- VERIFY A CERTIFICATE -->
-  <section class="landing-section verify-section" id="verify">
-    <div class="landing-section-inner">
-
-      {% set admin_verify_page = (verify_only|default(false)) and g.user and g.user.role == 'admin' %}
-      {% if not admin_verify_page %}
-      <div class="section-heading">
-        <h2>Verify a certificate</h2>
-        <p>Enter the unique certificate code to check its validity.</p>
-      </div>
-      {% endif %}
-
-      <form class="box verification-form" action="/verify" method="GET" data-anchor="verify">
-        {% if admin_verify_page %}
-        <h2>Verify a certificate</h2>
-        {% endif %}
-        <label for="certificate-code">Certificate code</label>
-        <div class="verification-controls">
-          <input
-            id="certificate-code"
-            type="text"
-            name="code"
-            value="{{ code }}"
-            placeholder="CERT-2026-XXXXXX"
-            required
-          >
-          <button type="submit">Verify</button>
-        </div>
-      </form>
-
-      {% if cert %}
-        <p class="box verification-result verification-result--success" role="status" data-verification-result>
-          <span class="verification-result-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m7 12 3.2 3.2L17 8.5"/>
-            </svg>
-          </span>
-          <span class="visually-hidden">Certificate verified.</span>
-          <span>{{ cert.name }} attended {{ cert.title }} on {{ cert.date }}.</span>
-        </p>
-      {% elif code %}
-        <p class="box verification-result verification-result--invalid" role="alert" data-verification-result>
-          <span class="verification-result-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-              <path d="m8 8 8 8M16 8l-8 8"/>
-            </svg>
-          </span>
-          <span class="visually-hidden">Certificate not verified.</span>
-          <span>No certificate has the code {{ code }}. Check the spelling.</span>
-        </p>
-      {% endif %}
-
-    </div>
-  </section>
-
-  {% if not verify_only|default(false) %}
   <!-- CONTACT US -->
   <section class="contact-section" id="contact">
     <div class="landing-section-inner">
@@ -174,7 +113,6 @@
       </div>
     </div>
   </section>
-  {% endif %}
 
 {% endblock %}
 

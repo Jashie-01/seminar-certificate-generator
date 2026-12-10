@@ -28,6 +28,7 @@ def deliver(con, cert_id, sandbox, base_url):
                 c["email"],
                 signatories=signatories_from_record(c),
             )
+            site_url = base_url.rstrip("/")
             requests.post(
                 "https://api.brevo.com/v3/smtp/email",
                 timeout=10,
@@ -36,7 +37,16 @@ def deliver(con, cert_id, sandbox, base_url):
                     "sender": {"email": os.getenv("SENDER_EMAIL"), "name": "SertiPy"},
                     "to": [{"email": c["email"]}],
                     "subject": f"Your certificate: {c['title']}",
-                    "textContent": f"Hi {c['name']}, your certificate is attached.",
+                    "textContent": (
+                        f"Hi {c['name']}, your certificate is attached.\n\n"
+                        "Your participant account is ready. To set or reset your "
+                        "password and view your certificates, visit:\n"
+                        f"{site_url}/password-setup\n"
+                        "Enter this email address to receive a secure, one-time "
+                        "password setup link. It expires in 24 hours.\n\n"
+                        "If you already have a password, log in here:\n"
+                        f"{site_url}/login"
+                    ),
                     "attachment": [
                         {
                             "name": f"{c['code']}.pdf",

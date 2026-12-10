@@ -7,6 +7,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added a required confirm-password field to registration with server-side matching validation.
 - Added an admin pipeline diagram and grouped stage results, with older runs in a scrollable history.
 - Added a participant Profile page to view and edit a participant's name, sign-in email, and organization.
 - Added a Profile link after Events in the participant navigation.
@@ -27,9 +28,13 @@ Keep entries concise and mention relevant tests when applicable.
 - Added inline certificate verification feedback on the participant dashboard, showing valid or invalid results without leaving the page.
 - Added a mobile hamburger menu with full-width, left-aligned participant navigation, replacing the identity line on small screens.
 - Added a shared display for flashed success and validation messages.
+- Added participant password setup instructions and a setup-page link to certificate emails.
 
 ### Changed
 
+- Added the landing-page hamburger navigation to the public Home and Verify pages on mobile.
+- Balanced the top and bottom spacing around the landing-page contact card.
+- Moved public certificate verification off the landing page to its own `/verify` page, keeping the existing design and direct QR-code links.
 - Display pipeline and delivery timestamps in Philippine time with a 12-hour AM/PM format while retaining UTC storage.
 - Count CSV data rows as Acquire inputs and document Serve as the REST API and pages, without adding a pipeline stage or database column.
 - Moved the admin verification heading into its form card, removed the page description, and right-aligned Verify.

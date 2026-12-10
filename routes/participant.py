@@ -103,7 +103,7 @@ def init(app):
             if code:
                 return redirect(url_for("home", code=code, _anchor="verify-code"))
             return redirect(url_for("home", _anchor="verify-code"))
-        return page("landing", code=code, cert=cert, verify_only=True)
+        return page("verify", code=code, cert=cert)
 
     def certificate_response(code, disposition):
         cert = g.db.execute(CERTS + " WHERE c.code=?", (code,)).fetchone()

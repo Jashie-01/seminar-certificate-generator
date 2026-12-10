@@ -486,6 +486,15 @@ class WebTests(unittest.TestCase):
         home = self.client.get("/")
         self.assertNotIn(b"<nav>", home.data)
         self.assertIn(b"/static/landing.css", home.data)
+        self.assertIn(b'href="/verify"', home.data)
+        self.assertNotIn(b'class="verification-form"', home.data)
+        landing_nav = home.data.split(b'<nav id="landing-nav"', 1)[1].split(
+            b"</nav>", 1
+        )[0]
+        self.assertLess(
+            landing_nav.index(b"Contact"),
+            landing_nav.index(b"Verify a certificate"),
+        )
         self.assertIn(b'<span class="brand-name">SertiPy</span></a>', home.data)
         self.assertNotIn(b'class="brand-context"', home.data)
         self.assertIn(b'class="landing-footer"', home.data)
@@ -853,6 +862,7 @@ class WebTests(unittest.TestCase):
         registration = self.client.get("/register")
         self.assertNotIn(b'name="student_id"', registration.data)
         self.assertIn(b'name="college"', registration.data)
+        self.assertIn(b'name="confirm_password"', registration.data)
 
         response = self.client.post(
             "/register",
@@ -860,6 +870,7 @@ class WebTests(unittest.TestCase):
                 "name": "New Participant",
                 "email": "new.participant@example.com",
                 "password": "Secure123!",
+                "confirm_password": "Secure123!",
                 "student_id": "SHOULD_NOT_BE_STORED",
                 "college": "PSU CICT",
             },
@@ -875,6 +886,30 @@ class WebTests(unittest.TestCase):
 
         self.assertNotIn("student_id", columns)
         self.assertEqual(participant["college"], "PSU CICT")
+
+    def test_registration_rejects_mismatched_password_confirmation(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "name": "New Participant",
+                "email": "mismatch@example.com",
+                "password": "Secure123!",
+                "confirm_password": "Different123!",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/register")
+        self.assertIn(
+            "Passwords do not match.",
+            self.client.get("/register").get_data(as_text=True),
+        )
+        con = connect(self.db_path)
+        participant = con.execute(
+            "SELECT id FROM users WHERE email=?",
+            ("mismatch@example.com",),
+        ).fetchone()
+        con.close()
+        self.assertIsNone(participant)
 
     def test_verify_code_navigation_targets_dashboard(self):
         self.client.post(
@@ -916,6 +951,12 @@ class WebTests(unittest.TestCase):
         self.assertEqual(
             make_pdf_mock.call_args[1]["signatories"],
             [{"name": "Alex Smith", "title": "Dean"}],
+        )
+        verify_link = urlsplit(make_pdf_mock.call_args.args[4])
+        self.assertEqual(verify_link.path, "/verify")
+        self.assertEqual(
+            parse_qs(verify_link.query),
+            {"code": ["CERT-2026-SAMPLE01"]},
         )
 
     def test_certificate_preview_is_inline_and_accessible_to_owner(self):
@@ -1061,11 +1102,18 @@ class WebTests(unittest.TestCase):
 
     def test_verify(self):
         public_home = self.client.get("/")
-        self.assertIn(b'href="/verify#verify"', public_home.data)
+        self.assertIn(b'href="/verify"', public_home.data)
+        self.assertNotIn(b'class="verification-form"', public_home.data)
 
         valid = self.client.get("/verify?code=CERT-2026-SAMPLE01")
-        self.assertIn(b'data-view="landing"', valid.data)
-        self.assertIn(b'verify-only"', valid.data)
+        self.assertIn(b'data-view="verify"', valid.data)
+        self.assertIn(b'id="landing-nav" class="landing-nav public-nav"', valid.data)
+        self.assertIn(b'id="landing-menu-toggle"', valid.data)
+        self.assertIn(b'aria-controls="landing-nav"', valid.data)
+        self.assertIn(
+            b"Enter the unique certificate code to check its validity.",
+            valid.data,
+        )
         self.assertIn(b'action="/verify"', valid.data)
         self.assertIn(b'class="verification-controls"', valid.data)
         self.assertIn(b'class="verification-result-icon"', valid.data)
@@ -1122,7 +1170,7 @@ class ExternalApiTests(unittest.TestCase):
             )
         self.assertTrue(pdf.startswith(b"%PDF"))
 
-    def test_delivery_pdf_uses_seminar_signatories(self):
+    def test_delivery_email_includes_account_setup_link_and_certificate(self):
         con = connect(":memory:")
         seed(con)
         con.execute(
@@ -1146,6 +1194,20 @@ class ExternalApiTests(unittest.TestCase):
             ],
         )
         request_mock.assert_called_once()
+        email_payload = request_mock.call_args.kwargs["json"]
+        self.assertIn(
+            "http://example.test/password-setup",
+            email_payload["textContent"],
+        )
+        self.assertIn(
+            "Enter this email address to receive a secure, one-time "
+            "password setup link.",
+            email_payload["textContent"],
+        )
+        self.assertIn("http://example.test/login", email_payload["textContent"])
+        self.assertEqual(
+            email_payload["attachment"][0]["name"], "CERT-2026-SAMPLE01.pdf"
+        )
 
 
 if __name__ == "__main__":

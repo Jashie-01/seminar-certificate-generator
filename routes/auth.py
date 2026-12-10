@@ -36,12 +36,15 @@ def init(app):
 
     @app.post("/register")
     def register():
-        name, email, pw = (
-            request.form.get(k, "").strip() for k in ("name", "email", "password")
-        )
-        email = email.lower()
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        pw = request.form.get("password", "")
+        confirm_pw = request.form.get("confirm_password", "")
         if not name or "@" not in email or len(pw) < 8:
             flash("Enter your name, a valid email and a password of 8+ characters.")
+            return redirect("/" if session.get("uid") else "/register")
+        if pw != confirm_pw:
+            flash("Passwords do not match.")
             return redirect("/" if session.get("uid") else "/register")
         try:
             cur = g.db.execute(

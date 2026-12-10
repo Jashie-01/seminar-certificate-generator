@@ -12,7 +12,10 @@ Test logins: admin1@example.com or participant1@example.com, password Test1234!
 Render: build `pip install -r requirements.txt`, start `gunicorn app:app`, and configure `SECRET_KEY`, `BREVO_API_KEY`, `SENDER_EMAIL`, and `PUBLIC_BASE_URL`.
 
 ## Participant management
-Admins can upload a CSV for batch certificate creation or add one participant to a selected seminar from the Participants page. Individual additions use the same CSV pipeline stages and create a certificate. A one-time password setup link is emailed separately and expires after 24 hours; participants can request a new link from the login page. Sandbox mode simulates email delivery.
+Admins can upload a CSV for batch certificate creation or add one participant to a selected seminar from the Participants page. Individual additions use the same CSV pipeline stages and create a certificate. Batch certificate emails link to the password setup page, where participants can request a separate, one-time link to set or reset their password; it expires after 24 hours. Individual additions email the one-time setup link directly. Sandbox mode simulates email delivery.
+
+## Public verification
+The landing page links to the standalone `/verify` page. Certificate QR codes open `/verify?code=...` directly, where anyone can check whether a certificate code is valid.
 
 ## Pipeline
 The pipeline runs Acquire, Validate, Clean, Process, and Store in order. Serve represents the REST API and pages that consume stored data; it is not another pipeline stage. Email delivery runs separately.
