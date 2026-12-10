@@ -61,7 +61,6 @@ class Clean(Stage):
                         "name": " ".join(row["name"].split()).title(),
                         "email": email,
                         "college": (row.get("organization") or "").strip(),
-                        "student_id": (row.get("student_id") or "").strip(),
                     }
                 )
         return result
@@ -83,7 +82,7 @@ class Store(Stage):
         saved = []
         for r in rows:
             self.con.execute(
-                "INSERT OR IGNORE INTO users(name,email,password,role,college,student_id) VALUES(?,?,?,'participant',?,?)",
+                "INSERT OR IGNORE INTO users(name,email,password,role,college) VALUES(?,?,?,'participant',?)",
                 (
                     r["name"],
                     r["email"],
@@ -91,7 +90,6 @@ class Store(Stage):
                         secrets.token_hex(16), method="pbkdf2:sha256:1000"
                     ),
                     r.get("college", ""),
-                    r.get("student_id", ""),
                 ),
             )
             user = self.con.execute(

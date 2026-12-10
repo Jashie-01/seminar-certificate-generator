@@ -35,18 +35,30 @@ def init(app):
                     if (person["college"] or "").strip()
                 }
             ),
-            "missing_student_ids": sum(
-                not (person["student_id"] or "").strip() for person in people
-            ),
         }
-        logs = q(
-            """SELECT d.*,c.code,u.name,u.email FROM deliveries d JOIN certificates c ON c.id=d.certificate_id
-                    JOIN users u ON u.id=c.user_id ORDER BY d.sent_at DESC, d.id DESC LIMIT 100"""
-        )
+        logs, failed = [], []
+        if tab == "logs":
+            logs = q(
+                """SELECT d.*,c.code,c.seminar_id,u.name,u.email,s.title AS seminar_title
+                FROM deliveries d
+                JOIN certificates c ON c.id=d.certificate_id
+                JOIN users u ON u.id=c.user_id
+                LEFT JOIN seminars s ON s.id=c.seminar_id
+                ORDER BY d.sent_at DESC, d.id DESC LIMIT 100"""
+            )
+            failed = q(
+                """SELECT d.*,c.code,c.seminar_id,u.name,u.email,s.title AS seminar_title
+                FROM deliveries d
+                JOIN certificates c ON c.id=d.certificate_id
+                JOIN users u ON u.id=c.user_id
+                LEFT JOIN seminars s ON s.id=c.seminar_id
+                WHERE d.status='Failed'
+                ORDER BY d.sent_at DESC, d.id DESC"""
+            )
         return page(
             tab,
             logs=logs,
-            failed=[r for r in logs if r["status"] == "Failed"],
+            failed=failed,
             seminars=q("SELECT * FROM seminars ORDER BY id DESC"),
             people=people,
             participant_stats=participant_stats,
@@ -106,10 +118,17 @@ def init(app):
     @admin_only
     def resend():
         one = request.form.get("id")
-        rows = q(
-            "SELECT * FROM deliveries WHERE " + ("id=?" if one else "status=?"),
-            one or "Failed",
-        )
+        if one:
+            rows = q(
+                "SELECT * FROM deliveries WHERE id=? AND status=?",
+                one,
+                "Failed",
+            )
+            if not rows:
+                flash("Only failed delivery records can be retried.")
+                return redirect("/admin/logs")
+        else:
+            rows = q("SELECT * FROM deliveries WHERE status=?", "Failed")
         email = request.form.get("email", "").strip().lower()
         for row in rows:
             if one and email:
@@ -185,17 +204,15 @@ def init(app):
     def add_participant():
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
-        student_id = request.form.get("student_id", "").strip()
         college = request.form.get("college", "").strip()
         seminar_id = request.form.get("seminar_id", "").strip()
 
         if (
             len(name) > 120
             or len(email) > 254
-            or len(student_id) > 100
             or len(college) > 120
         ):
-            flash("Name, email, ID, or organization is too long.")
+            flash("Name, email, or organization is too long.")
             return redirect("/admin/participants")
         if not seminar_id or not q("SELECT id FROM seminars WHERE id=?", seminar_id):
             flash("Choose a seminar before adding a participant.")
@@ -206,8 +223,8 @@ def init(app):
 
         csv_file = io.StringIO(newline="")
         writer = csv.writer(csv_file)
-        writer.writerow(("name", "email", "student_id", "organization"))
-        writer.writerow((name, email, student_id, college))
+        writer.writerow(("name", "email", "organization"))
+        writer.writerow((name, email, college))
         try:
             log = run_pipeline(g.db, csv_file.getvalue(), int(seminar_id))
         except PipelineError as exc:
@@ -274,9 +291,9 @@ def init(app):
     def change_participant(uid, action):
         if not q("SELECT 1 FROM users WHERE id=? AND role='participant'", uid):
             abort(404)
-        name, email, sid, college = (
+        name, email, college = (
             request.form.get(k, "").strip()
-            for k in ("name", "email", "student_id", "college")
+            for k in ("name", "email", "college")
         )
         if action == "delete":
             g.db.execute("DELETE FROM certificates WHERE user_id=?", (uid,))
@@ -287,8 +304,8 @@ def init(app):
         else:
             try:
                 g.db.execute(
-                    "UPDATE users SET name=?,email=?,student_id=?,college=? WHERE id=?",
-                    (name, email.lower(), sid, college, uid),
+                    "UPDATE users SET name=?,email=?,college=? WHERE id=?",
+                    (name, email.lower(), college, uid),
                 )
                 flash("Participant updated.")
             except sqlite3.IntegrityError:

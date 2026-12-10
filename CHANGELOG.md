@@ -7,7 +7,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
-- Added a participant Profile page to view and edit a participant's name, sign-in email, student/member ID, and organization.
+- Added a participant Profile page to view and edit a participant's name, sign-in email, and organization.
 - Added a Profile link after Events in the participant navigation.
 - Added a compact responsive floating HTML certificate-template preview with a blurred backdrop and a single X exit, without a text header; its accessible label clarifies that it is not the issued certificate image.
 - Added tests for participant profile updates and certificate preview/download behavior.
@@ -15,6 +15,8 @@ Keep entries concise and mention relevant tests when applicable.
 - Added visible labels to event creation and editing fields.
 - Added a reusable modal for editing events and participants.
 - Added an original blue-and-gold geometric design to generated certificates and the participant preview.
+- Added live delivery-log search and filters, plus a modal for all failed deliveries.
+- Added an authorized inline PDF preview route for actual issued certificates.
 - Added self-hosted Inter fonts for the UI and generated certificates, including the font license.
 - Added a sticky-header scroll area for event lists exceeding eight rows.
 - Added event search by title, date, and hours, plus All dates, Upcoming, and Past filters.
@@ -29,6 +31,10 @@ Keep entries concise and mention relevant tests when applicable.
 
 - Stacked the batch generator's upload, seminar setup, and generation steps vertically with clear readiness states.
 - Kept delivery history and the resend queue on the dedicated Delivery Logs page instead of repeating them in Batch Generator.
+- Reworked Delivery Logs into a full-width searchable table with status, seminar, and UTC date filters.
+- Truncated long delivery-log values and added per-record detail modals.
+- Opened Delivery Log certificate previews in a new tab while preserving the existing download behavior.
+- Completely removed Student ID from the app and database; legacy CSV columns are ignored.
 - Limited event text search to event titles; date and hours remain available in their respective columns and the date filter.
 - Made the sample certificate PDF preview use the currently edited wording before it is saved.
 - Added per-seminar signatory names and titles, with one- or two-person certificate layouts.

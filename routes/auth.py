@@ -45,12 +45,11 @@ def init(app):
             return redirect("/" if session.get("uid") else "/register")
         try:
             cur = g.db.execute(
-                "INSERT INTO users(name,email,password,role,student_id,college) VALUES(?,?,?,'participant',?,?)",
+                "INSERT INTO users(name,email,password,role,college) VALUES(?,?,?,'participant',?)",
                 (
                     name,
                     email,
                     generate_password_hash(pw),
-                    request.form.get("student_id", ""),
                     request.form.get("college", ""),
                 ),
             )

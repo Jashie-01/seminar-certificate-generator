@@ -4,7 +4,6 @@
   <div class="dashboard-overview">
     <section class="profile-banner" aria-labelledby="profile-name">
       <h1 id="profile-name">{{ g.user.name }}</h1>
-      <p class="profile-id">ID: {{ g.user.student_id or 'Not provided' }}</p>
       <p class="profile-college">{{ g.user.college or 'College or organization not provided' }}</p>
       <p class="profile-registered">Registered on {{ g.user.created }}</p>
     </section>
@@ -49,16 +48,15 @@
         <div class="certificate-preview-stage">
           <article class="certificate-template-paper" aria-label="Certificate template preview for {{ c.title }}">
             <div class="certificate-template-art" aria-hidden="true">
-              <span class="certificate-template-art-diamond"></span>
-              <span class="certificate-template-art-corner"></span>
+              <span class="certificate-template-ribbon certificate-template-ribbon-left"></span>
+              <span class="certificate-template-ribbon certificate-template-ribbon-right"></span>
             </div>
             <img class="certificate-template-logo" src="/static/logo.png" alt="">
-            <p class="certificate-template-organization">{{ org_name }}</p>
             <h3 class="certificate-template-title">
               <span>Certificate</span>
               <small>of participation</small>
             </h3>
-            <p class="certificate-template-intro">is presented to</p>
+            <p class="certificate-template-intro">Proudly presented to</p>
             <p class="certificate-template-name">{{ c.name }}</p>
             <p class="certificate-template-description">{{ c.preview_text }}</p>
             <div class="certificate-template-footer">
@@ -66,6 +64,7 @@
                 {% for signer in c.signatories %}
                 <div class="certificate-template-signatory">
                   <strong>{{ signer.name }}</strong>
+                  <span class="certificate-template-signature-line" aria-hidden="true"></span>
                   <span>{{ signer.title }}</span>
                 </div>
                 {% endfor %}

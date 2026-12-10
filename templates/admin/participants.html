@@ -14,12 +14,11 @@
   <div class="participant-summary" aria-label="Participant summary">
     <div class="participant-summary-card"><span>Total participants</span><strong>{{ participant_stats.total }}</strong></div>
     <div class="participant-summary-card"><span>Organizations</span><strong>{{ participant_stats.organizations }}</strong></div>
-    <div class="participant-summary-card"><span>Missing student IDs</span><strong>{{ participant_stats.missing_student_ids }}</strong></div>
   </div>
 
   <div class="participants-search">
     <div class="participants-search-controls">
-      <input id="participant-search" type="search" placeholder="Search by name, email, ID, or organization" aria-label="Search participants by name, email, ID, or organization" aria-describedby="participant-search-status">
+      <input id="participant-search" type="search" placeholder="Search by name, email, or organization" aria-label="Search participants by name, email, or organization" aria-describedby="participant-search-status">
       <select id="organization-filter" aria-label="Filter participants by organization" aria-describedby="participant-search-status">
         <option value="">All organizations</option>
       </select>
@@ -30,14 +29,13 @@
   <div class="participants-scroll{% if people|length > 8 %} participants-scrollable{% endif %}"{% if people|length > 8 %} role="region" tabindex="0" aria-label="Scrollable participants list"{% endif %}>
     <table id="participants-table">
       <thead>
-        <tr><th>Name</th><th>Email</th><th>ID</th><th>Organization</th><th>Actions</th></tr>
+        <tr><th>Name</th><th>Email</th><th>Organization</th><th>Actions</th></tr>
       </thead>
       <tbody>
         {% for p in people %}
-        <tr data-participant-row data-search="{{ p.name }} {{ p.email }} {{ p.student_id or '' }} {{ p.college or '' }}" data-organization="{{ p.college or '' }}">
+        <tr data-participant-row data-search="{{ p.name }} {{ p.email }} {{ p.college or '' }}" data-organization="{{ p.college or '' }}">
           <td>{{ p.name }}</td>
           <td>{{ p.email }}</td>
-          <td>{{ p.student_id }}</td>
           <td>{{ p.college }}</td>
           <td class="participant-actions">
             <div class="event-action-buttons">
@@ -54,8 +52,6 @@
               <input id="participant-name-{{ p.id }}" name="name" value="{{ p.name }}" required>
               <label class="field-label" for="participant-email-{{ p.id }}">Email</label>
               <input id="participant-email-{{ p.id }}" type="email" name="email" value="{{ p.email }}" required>
-              <label class="field-label" for="participant-id-{{ p.id }}">ID</label>
-              <input id="participant-id-{{ p.id }}" name="student_id" value="{{ p.student_id or '' }}">
               <label class="field-label" for="participant-organization-{{ p.id }}">Organization</label>
               <input id="participant-organization-{{ p.id }}" name="college" value="{{ p.college or '' }}">
               <div class="modal-actions"><button class="modal-submit" type="submit">Save changes</button></div>
@@ -64,7 +60,7 @@
           </td>
         </tr>
         {% endfor %}
-        <tr data-no-participants{% if people %} hidden{% endif %}><td colspan="5">{% if people %}No participants match your search or organization filter.{% else %}No participants have been added yet.{% endif %}</td></tr>
+        <tr data-no-participants{% if people %} hidden{% endif %}><td colspan="4">{% if people %}No participants match your search or organization filter.{% else %}No participants have been added yet.{% endif %}</td></tr>
       </tbody>
     </table>
   </div>
@@ -76,8 +72,6 @@
     <input id="new-participant-name" name="name" autocomplete="name" maxlength="120" required>
     <label class="field-label" for="new-participant-email">Email</label>
     <input id="new-participant-email" type="email" name="email" autocomplete="email" maxlength="254" required>
-    <label class="field-label" for="new-participant-id">Student or member ID (optional)</label>
-    <input id="new-participant-id" name="student_id" maxlength="100">
     <label class="field-label" for="new-participant-organization">Organization (optional)</label>
     <input id="new-participant-organization" name="college" autocomplete="organization" maxlength="120">
     <label class="field-label" for="new-participant-seminar">Seminar</label>

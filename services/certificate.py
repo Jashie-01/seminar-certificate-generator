@@ -1,6 +1,7 @@
 """PDF certificate with a goQR verification code."""
 
 import io, os
+from datetime import date as date_class
 from functools import lru_cache
 import requests
 from fpdf import FPDF
@@ -40,6 +41,15 @@ def latin(text):
     return text.encode("latin-1", "replace").decode("latin-1")
 
 
+def format_event_date(value):
+    value = str(value or "")
+    try:
+        event_date = date_class.fromisoformat(value)
+    except ValueError:
+        return value
+    return f"{event_date:%B} {event_date.day}, {event_date:%Y}"
+
+
 def fill(template, values):
     """Mail merge: replace each {placeholder}."""
     for key, value in values.items():
@@ -58,41 +68,47 @@ def signatories_from_record(record):
 
 
 def draw_certificate_accent(pdf):
-    pdf.set_draw_color(226, 232, 240)
-    pdf.set_line_width(0.3)
-    for offset in range(8):
-        x = 210 + offset * 8
-        pdf.line(x, 12, x + 18, 68)
-
-    pdf.set_fill_color(35, 86, 255)
+    pdf.set_fill_color(242, 193, 78)
+    pdf.set_draw_color(242, 193, 78)
     pdf.polygon(
         [
-            (254, 10),
-            (287, 10),
-            (287, 200),
-            (240, 200),
-            (270, 170),
-            (243, 139),
-            (275, 108),
-            (246, 78),
-            (277, 47),
+            (0, 0), (57, 0), (53, 12), (48, 27), (42, 45),
+            (35, 67), (28, 91), (22, 117), (17, 143),
+            (13, 169), (10, 190), (9, 210), (0, 210),
         ],
+        fill=True,
         style="F",
     )
-    pdf.set_fill_color(242, 193, 78)
-    pdf.polygon([(239, 99), (259, 78), (270, 89), (250, 110)], style="F")
-    pdf.polygon([(247, 200), (287, 200), (287, 175), (274, 162)], style="F")
-    pdf.polygon([(260, 19), (270, 29), (260, 39), (250, 29)], style="F")
+    pdf.polygon(
+        [
+            (297, 45), (294, 61), (290, 78), (285, 100),
+            (279, 123), (272, 147), (263, 171), (253, 190),
+            (240, 210), (297, 210),
+        ],
+        fill=True,
+        style="F",
+    )
 
-    pdf.set_draw_color(203, 213, 225)
-    pdf.set_line_width(0.6)
-    pdf.rect(10, 10, 277, 190)
+    pdf.set_fill_color(35, 86, 255)
     pdf.set_draw_color(35, 86, 255)
-    pdf.set_line_width(2)
-    pdf.line(18, 24, 18, 55)
-    pdf.set_draw_color(242, 193, 78)
-    pdf.set_line_width(1)
-    pdf.line(22, 24, 22, 55)
+    pdf.polygon(
+        [
+            (0, 0), (50, 0), (46, 12), (41, 27), (35, 45),
+            (29, 67), (23, 91), (18, 117), (14, 143),
+            (10, 169), (8, 190), (7, 210), (0, 210),
+        ],
+        fill=True,
+        style="F",
+    )
+    pdf.polygon(
+        [
+            (297, 52), (294, 68), (290, 84), (286, 104),
+            (280, 126), (273, 149), (265, 172), (255, 191),
+            (245, 210), (297, 210),
+        ],
+        fill=True,
+        style="F",
+    )
 
 
 def make_pdf(
@@ -101,7 +117,7 @@ def make_pdf(
     date,
     code,
     link,
-    template="for attending {event_title} on {event_date}",
+    template="for actively participating in {event_title}, held on {event_date}",
     email="",
     signatories=None,
 ):
@@ -116,34 +132,77 @@ def make_pdf(
     draw_certificate_accent(pdf)
     pdf.image(
         os.path.join(os.path.dirname(__file__), "..", "static", "logo.png"),
-        x=27,
-        y=18,
-        w=26,
+        x=254,
+        y=14,
+        w=32,
     )
 
-    def line(y, text, size, bold="", x=20, width=215, align="C"):
-        pdf.set_font("Inter", bold, size)
+    def line(
+        y,
+        text,
+        size,
+        style="",
+        x=18,
+        width=170,
+        height=8,
+        align="C",
+        spacing=0,
+    ):
+        pdf.set_font("Inter", style, size)
+        pdf.set_char_spacing(spacing)
         pdf.set_xy(x, y)
-        pdf.cell(width, 12, latin(text), align=align)
+        pdf.cell(width, height, latin(text), align=align)
+        pdf.set_char_spacing(0)
 
-    content_x, content_width = 25, 205
-    line(28, os.getenv("ORG_NAME") or "Pangasinan State University", 14, x=53, width=170)
-    line(48, "CERTIFICATE", 30, "B", content_x, content_width)
-    line(65, "OF PARTICIPATION", 13, "B", content_x, content_width)
-    line(82, "is presented to", 13, x=content_x, width=content_width)
+    content_x, content_width = 49, 198
+    line(24, "CERTIFICATE", 48, "B", content_x, content_width, 22)
     line(
-        96,
+        46,
+        "OF PARTICIPATION",
+        17,
+        x=content_x,
+        width=content_width,
+        height=10,
+        spacing=0.4,
+    )
+    line(
+        70,
+        "Proudly presented to",
+        12,
+        x=content_x,
+        width=content_width,
+        height=7,
+    )
+    name_size = fit_size(
+        pdf,
+        latin(name),
+        60,
+        content_width - 4,
+        "B",
+        minimum=25,
+    )
+    line(
+        87,
         name,
-        fit_size(pdf, latin(name), 38, content_width - 8),
+        name_size,
         "B",
         content_x,
         content_width,
+        25,
     )
-    pdf.set_font("Inter", "", 13)
-    pdf.set_xy(content_x, 117)
+    name_line_width = min(
+        content_width * 0.8,
+        pdf.get_string_width(latin(name)) + 26,
+    )
+    name_line_x = content_x + (content_width - name_line_width) / 2
+    pdf.set_draw_color(17, 24, 39)
+    pdf.set_line_width(0.3)
+    pdf.line(name_line_x, 115, name_line_x + name_line_width, 115)
+    pdf.set_font("Inter", "", 14)
+    pdf.set_xy(content_x, 124)
     pdf.multi_cell(
         content_width,
-        8,
+        7,
         latin(
             fill(
                 template,
@@ -151,50 +210,54 @@ def make_pdf(
                     "participant_name": name,
                     "email": email,
                     "event_title": title,
-                    "event_date": date,
+                    "event_date": format_event_date(date),
                     "certificate_code": code,
                 },
             )
         ),
         align="C",
     )
-    signatory_y = max(153, min(pdf.get_y() + 8, 164))
+    signatory_y = max(163, min(pdf.get_y() + 12, 168))
 
     def draw_signatory(x, width, signatory, y):
         name = latin(signatory["name"])
         title = latin(signatory["title"])
-        pdf.set_draw_color(51, 65, 85)
-        pdf.set_line_width(0.35)
-        pdf.line(x, y, x + width, y)
-        name_size = fit_size(pdf, name, 14, width - 4, minimum=8)
-        pdf.set_font("Inter", "B", name_size)
-        pdf.set_xy(x, y + 2)
-        pdf.cell(width, 7, name, align="C")
-        title_size = fit_size(pdf, title, 11, width - 4, style="", minimum=8)
+        name_size = fit_size(pdf, name, 16, width - 4, style="", minimum=10)
+        pdf.set_font("Inter", "", name_size)
+        pdf.set_xy(x, y)
+        pdf.cell(width, 6, name, align="C")
+        pdf.set_draw_color(17, 24, 39)
+        pdf.set_line_width(0.3)
+        pdf.line(x, y + 7, x + width, y + 7)
+        title_size = fit_size(pdf, title, 10, width - 4, style="", minimum=8)
         pdf.set_font("Inter", "", title_size)
-        pdf.set_xy(x, y + 9)
-        pdf.cell(width, 7, title, align="C")
+        pdf.set_xy(x, y + 8.5)
+        pdf.cell(width, 6, title, align="C")
 
-    if signatories:
-        positions = [(65, 125)] if len(signatories) == 1 else [(32, 95), (128, 95)]
-        for signatory, (x, width) in zip(signatories, positions):
-            draw_signatory(x, width, signatory, signatory_y)
-    else:
-        line(
-            signatory_y + 5,
-            os.getenv("SIGNATORY") or "Seminar Organizer",
-            14,
-            "B",
-            content_x,
-            content_width,
-        )
+    active_signatories = signatories or [
+        {
+            "name": os.getenv("SIGNATORY") or "Seminar Organizer",
+            "title": "Authorized signatory",
+        }
+    ]
+    positions = (
+        [(104, 88)]
+        if len(active_signatories) == 1
+        else [(58, 82), (157, 82)]
+    )
+    for signatory, (x, width) in zip(active_signatories, positions):
+        draw_signatory(x, width, signatory, signatory_y)
 
-    pdf.set_fill_color(255, 255, 255)
-    pdf.set_draw_color(203, 213, 225)
-    pdf.set_line_width(0.5)
-    pdf.rect(245, 153, 38, 40, style="DF")
     qr = get_qr(link)
     if qr:
-        pdf.image(io.BytesIO(qr), x=249, y=157, w=30)
-    line(186, f"Code {code}. Verify at {link}", 8, x=20, width=215)
+        pdf.image(io.BytesIO(qr), x=20, y=177, w=22)
+    line(
+        195,
+        f"Code {code}. Verify at {link}",
+        10,
+        x=49,
+        width=198,
+        height=7,
+        align="C",
+    )
     return bytes(pdf.output())

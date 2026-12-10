@@ -5,7 +5,7 @@ import sqlite3
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
  password TEXT NOT NULL, role TEXT NOT NULL,
- student_id TEXT DEFAULT '', college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE);
+ college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE);
 CREATE TABLE IF NOT EXISTS password_setup_tokens(
  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  expires_at INTEGER NOT NULL);
@@ -30,6 +30,9 @@ def connect(path):
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
+    user_columns = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
+    if "student_id" in user_columns:
+        con.execute("ALTER TABLE users DROP COLUMN student_id")
     columns = {row["name"] for row in con.execute("PRAGMA table_info(seminars)")}
     for column in (
         "signatory1_name",

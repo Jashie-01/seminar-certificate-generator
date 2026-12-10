@@ -17,7 +17,7 @@ def seed(con):
                 (f"Sample {role.title()} {i}", f"{role}{i}@example.com", hashed, role),
             )
     con.execute(
-        "UPDATE users SET name='Juan dela Cruz', student_id='2023-0412', "
+        "UPDATE users SET name='Juan dela Cruz', "
         "college='College of Information and Communications Technology' WHERE id=21"
     )
     for i in range(1, 21):

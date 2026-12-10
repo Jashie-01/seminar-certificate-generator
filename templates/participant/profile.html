@@ -23,10 +23,7 @@
       <label class="field-label" for="profile-email">Email address <small class="profile-field-hint">Used to sign in</small>
         <input id="profile-email" type="email" name="email" value="{{ g.user.email }}" maxlength="254" autocomplete="email" required>
       </label>
-      <label class="field-label" for="profile-student-id">Student or member ID
-        <input id="profile-student-id" name="student_id" value="{{ g.user.student_id }}" maxlength="64">
-      </label>
-      <label class="field-label profile-wide" for="profile-college">College or organization
+      <label class="field-label profile-wide" for="profile-college">College or organization (optional)
         <input id="profile-college" name="college" value="{{ g.user.college }}" maxlength="160" autocomplete="organization">
       </label>
     </div>

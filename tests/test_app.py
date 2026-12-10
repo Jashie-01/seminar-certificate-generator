@@ -54,6 +54,37 @@ class DatabaseMigrationTests(unittest.TestCase):
             }.issubset(columns)
         )
 
+    def test_existing_user_tables_drop_student_id_and_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "legacy.db")
+            legacy = sqlite3.connect(path)
+            legacy.execute(
+                """CREATE TABLE users(
+                    id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
+                    password TEXT NOT NULL, role TEXT NOT NULL, student_id TEXT DEFAULT '',
+                    college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE
+                )"""
+            )
+            legacy.execute(
+                "INSERT INTO users(name,email,password,role,student_id,college) "
+                "VALUES(?,?,?,?,?,?)",
+                ("Ari Sample", "ari@example.com", "hash", "participant", "PSU-123", "PSU"),
+            )
+            legacy.commit()
+            legacy.close()
+
+            con = connect(path)
+            columns = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
+            participant = con.execute(
+                "SELECT id,name,email,college FROM users WHERE email=?",
+                ("ari@example.com",),
+            ).fetchone()
+            con.close()
+
+        self.assertNotIn("student_id", columns)
+        self.assertEqual(participant["name"], "Ari Sample")
+        self.assertEqual(participant["college"], "PSU")
+
 
 class StageTests(unittest.TestCase):
     def test_acquire(self):
@@ -78,9 +109,12 @@ class StageTests(unittest.TestCase):
                     "name": "Ana Cruz",
                     "email": "ana@x.com",
                     "college": "",
-                    "student_id": "",
                 }
             ],
+        )
+        self.assertNotIn(
+            "student_id",
+            Clean().run([{**ROW, "student_id": "PSU-123"}])[0],
         )
         self.assertEqual(Clean().run([]), [])
         self.assertTrue(Process().run(rows)[0]["code"].startswith("CERT-"))
@@ -172,6 +206,156 @@ class WebTests(unittest.TestCase):
             self.assertEqual(self.client.post("/resend").status_code, 302)
         self.assertEqual(self.client.get("/admin/logs").status_code, 200)
 
+    def test_failed_delivery_modal_can_resend_but_simulated_delivery_cannot(self):
+        con = connect(self.db_path)
+        con.execute("UPDATE deliveries SET status='Sent', reason=''")
+        delivery_id = con.execute(
+            "SELECT id FROM deliveries ORDER BY id LIMIT 1"
+        ).fetchone()["id"]
+        con.execute(
+            "UPDATE deliveries SET status='Failed', reason=? WHERE id=?",
+            ("Connection timed out", delivery_id),
+        )
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/logs")
+        details_modal = page.data.split(
+            f'id="delivery-details-{delivery_id}"'.encode(), 1
+        )[1].split(b"</dialog>", 1)[0]
+        self.assertIn(b'class="delivery-modal-resend"', details_modal)
+        self.assertIn(f'name="id" value="{delivery_id}"'.encode(), details_modal)
+        self.assertIn(b"return confirm(", details_modal)
+        self.assertIn(b"recipient may receive a duplicate", details_modal)
+        self.assertEqual(page.data.count(b'class="delivery-modal-resend"'), 1)
+
+        with patch("routes.admin.deliver") as deliver_mock:
+            response = self.client.post(
+                "/resend", data={"id": str(delivery_id)}
+            )
+        self.assertEqual(response.status_code, 302)
+        deliver_mock.assert_called_once()
+
+        con = connect(self.db_path)
+        con.execute("UPDATE deliveries SET status='Simulated'")
+        con.commit()
+        con.close()
+
+        page = self.client.get("/admin/logs")
+        self.assertNotIn(b'class="delivery-modal-resend"', page.data)
+        with patch("routes.admin.deliver") as deliver_mock:
+            self.client.post("/resend", data={"id": str(delivery_id)})
+        deliver_mock.assert_not_called()
+
+    def test_delivery_logs_have_search_filters_and_resend_modal(self):
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/logs")
+
+        self.assertIn(b'id="delivery-search"', page.data)
+        self.assertIn(b'id="delivery-status-filter"', page.data)
+        self.assertIn(b'id="delivery-seminar-filter"', page.data)
+        self.assertIn(b'id="delivery-date-filter"', page.data)
+        self.assertIn(b'id="resend-queue-modal"', page.data)
+        self.assertIn(b"Resend queue (4)", page.data)
+        self.assertIn(b"/static/js/delivery-search.js", page.data)
+        self.assertIn(b"/static/js/modal.js", page.data)
+        self.assertIn(b'data-delivery-row', page.data)
+        self.assertIn(
+            b'class="btn delivery-certificate-link"',
+            page.data,
+        )
+        self.assertIn(
+            b'href="/certificates/CERT-2026-SAMPLE01/preview" target="_blank" rel="noopener"',
+            page.data,
+        )
+        self.assertNotIn(b'delivery-certificate-button', page.data)
+        details_modal = page.data.split(b'id="delivery-details-1"', 1)[1]
+        details_modal = details_modal.split(b"</dialog>", 1)[0]
+        self.assertIn(b'class="btn delivery-certificate-link"', details_modal)
+
+    def test_delivery_details_modal_keeps_long_values_readable(self):
+        long_name = "Participant With An Exceptionally Long Display Name"
+        long_email = "participant.with.a.very.long.email.address@example.com"
+        long_seminar = "A Long Seminar Title For Delivery Log Modal Details"
+        con = connect(self.db_path)
+        con.execute(
+            "UPDATE users SET name=?,email=? WHERE id=21",
+            (long_name, long_email),
+        )
+        con.execute(
+            "UPDATE seminars SET title=? WHERE id=1",
+            (long_seminar,),
+        )
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/logs")
+
+        self.assertIn(b'class="delivery-log-value"', page.data)
+        self.assertIn(f'title="{long_name}"'.encode(), page.data)
+        self.assertIn(f'title="{long_email}"'.encode(), page.data)
+        self.assertIn(f"<dd>{long_email}</dd>".encode(), page.data)
+        self.assertIn(f"<dd>{long_seminar}</dd>".encode(), page.data)
+        self.assertIn(b'data-modal-open="delivery-details-1"', page.data)
+
+    def test_resend_queue_includes_failures_older_than_recent_log_limit(self):
+        con = connect(self.db_path)
+        con.execute(
+            "UPDATE deliveries SET status='Failed', reason='Old failure', "
+            "sent_at='2000-01-01 00:00:00' WHERE id=1"
+        )
+        for number in range(21, 121):
+            cursor = con.execute(
+                "INSERT INTO seminars(title,date) VALUES(?,?)",
+                (f"Delivery test seminar {number}", "2026-12-10"),
+            )
+            seminar_id = cursor.lastrowid
+            certificate = con.execute(
+                "INSERT INTO certificates(code,user_id,seminar_id) VALUES(?,?,?)",
+                (f"CERT-DELIVERY-TEST-{number}", 21, seminar_id),
+            )
+            con.execute(
+                "INSERT INTO deliveries(certificate_id,status) VALUES(?,?)",
+                (certificate.lastrowid, "Sent"),
+            )
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/logs")
+        log_body = page.data.split(b"<tbody>", 1)[1].split(b"</tbody>", 1)[0]
+
+        self.assertEqual(page.data.count(b"data-delivery-row"), 100)
+        self.assertNotIn(b"CERT-2026-SAMPLE01", log_body)
+        self.assertIn(b"CERT-2026-SAMPLE01", page.data)
+        self.assertIn(b"Resend queue (5)", page.data)
+        self.assertIn(b"Retry all failed deliveries across the full delivery history.", page.data)
+
+    def test_resend_queue_modal_shows_empty_state(self):
+        con = connect(self.db_path)
+        con.execute("UPDATE deliveries SET status='Sent'")
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/logs")
+
+        self.assertIn(b"Resend queue (0)", page.data)
+        self.assertIn(b"No failed deliveries.", page.data)
+        self.assertNotIn(b"Retry all failures", page.data)
+
     def test_landing_has_no_nav(self):
         home = self.client.get("/")
         self.assertNotIn(b"<nav>", home.data)
@@ -214,7 +398,9 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'class="upload-heading participants-heading"', participants_page.data)
         self.assertIn(b"Total participants", participants_page.data)
         self.assertIn(b"Organizations", participants_page.data)
-        self.assertIn(b"Missing student IDs", participants_page.data)
+        self.assertNotIn(b"Missing student IDs", participants_page.data)
+        self.assertNotIn(b'name="student_id"', participants_page.data)
+        self.assertNotIn(b"<th>ID</th>", participants_page.data)
         self.assertIn(b'<a class="btn" href="/admin/generator">Upload a CSV</a>', participants_page.data)
         self.assertIn(b'data-modal-open="add-participant"', participants_page.data)
         self.assertIn(b'action="/participants/add"', participants_page.data)
@@ -237,7 +423,6 @@ class WebTests(unittest.TestCase):
                 data={
                     "name": "  Alex Sample ",
                     "email": "ALEX@example.com",
-                    "student_id": "S-101",
                     "college": "PSU",
                     "seminar_id": "1",
                     "sandbox": "on",
@@ -430,7 +615,8 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'signatory2_title: signatoryInputs[3].value', script.data)
         template = self.client.get("/static/downloads/attendee-template.csv")
         self.assertEqual(template.status_code, 200)
-        self.assertIn(b"name,email,student_id,organization", template.data)
+        self.assertIn(b"name,email,organization", template.data)
+        self.assertNotIn(b"student_id", template.data)
         logs_page = self.client.get("/admin/logs")
         self.assertIn(b"Delivery log", logs_page.data)
         self.assertIn(b"Resend queue", logs_page.data)
@@ -499,7 +685,7 @@ class WebTests(unittest.TestCase):
             "/login",
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
-        for url in ("/", "/events"):
+        for url in ("/", "/events", "/profile"):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertIn(b"/static/landing.css", response.data)
@@ -517,7 +703,8 @@ class WebTests(unittest.TestCase):
             if url == "/profile":
                 self.assertIn(b"Your profile", response.data)
                 self.assertIn(b'href="/profile" class="on"', response.data)
-                self.assertIn(b'name="student_id"', response.data)
+                self.assertNotIn(b'name="student_id"', response.data)
+                self.assertIn(b'name="college"', response.data)
             if url == "/":
                 dashboard = response.data
         self.assertIn(b'id="verify-code"', dashboard)
@@ -531,10 +718,37 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'</section>\n  </div>\n\n  <section class="box dashboard-certificates"', dashboard)
         self.assertNotIn(b'class="avatar"', dashboard)
         self.assertIn(b"Juan dela Cruz", dashboard)
-        self.assertIn(b"2023-0412", dashboard)
+        self.assertNotIn(b"2023-0412", dashboard)
         self.assertIn(b"Seminars attended", dashboard)
         self.assertIn(b"Verified certificates", dashboard)
         self.assertIn(b"Training hours", dashboard)
+
+    def test_registration_does_not_collect_student_id(self):
+        registration = self.client.get("/register")
+        self.assertNotIn(b'name="student_id"', registration.data)
+        self.assertIn(b'name="college"', registration.data)
+
+        response = self.client.post(
+            "/register",
+            data={
+                "name": "New Participant",
+                "email": "new.participant@example.com",
+                "password": "Secure123!",
+                "student_id": "SHOULD_NOT_BE_STORED",
+                "college": "PSU CICT",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        con = connect(self.db_path)
+        columns = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
+        participant = con.execute(
+            "SELECT college FROM users WHERE email=?",
+            ("new.participant@example.com",),
+        ).fetchone()
+        con.close()
+
+        self.assertNotIn("student_id", columns)
+        self.assertEqual(participant["college"], "PSU CICT")
 
     def test_verify_code_navigation_targets_dashboard(self):
         self.client.post(
@@ -578,6 +792,33 @@ class WebTests(unittest.TestCase):
             [{"name": "Alex Smith", "title": "Dean"}],
         )
 
+    def test_certificate_preview_is_inline_and_accessible_to_owner(self):
+        preview_url = "/certificates/CERT-2026-SAMPLE01/preview"
+        self.assertEqual(self.client.get(preview_url).status_code, 403)
+
+        self.client.post(
+            "/login",
+            data={"email": "participant2@example.com", "password": "Test1234!"},
+        )
+        self.assertEqual(self.client.get(preview_url).status_code, 403)
+
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        with patch(
+            "routes.participant.make_pdf", return_value=b"%PDF-preview"
+        ) as make_pdf_mock:
+            preview = self.client.get(preview_url)
+
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.mimetype, "application/pdf")
+        self.assertEqual(
+            preview.headers["Content-Disposition"],
+            'inline; filename="sertipy-certificate.pdf"',
+        )
+        self.assertEqual(make_pdf_mock.call_args.args[3], "CERT-2026-SAMPLE01")
+
     def test_certificate_cards_offer_preview_and_actions(self):
         self.client.post(
             "/login",
@@ -591,14 +832,17 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'class="certificate-template-art"', dashboard)
         self.assertIn(b'<span>Certificate</span>', dashboard)
         self.assertIn(b'<small>of participation</small>', dashboard)
+        self.assertIn(b"Proudly presented to", dashboard)
         self.assertIn(
             b'aria-label="Certificate template preview for Python Seminar 3. Layout preview only; not the issued certificate image."',
             dashboard,
         )
         self.assertNotIn(b'class="certificate-preview-toolbar"', dashboard)
         self.assertNotIn(b"Certificate template preview:", dashboard)
-        self.assertIn(b"for actively participating in Python Seminar 3, held on 2026-11-03", dashboard)
-        self.assertIn(b"Pangasinan State University", dashboard)
+        self.assertIn(
+            b"for actively participating in Python Seminar 3, held on November 3, 2026",
+            dashboard,
+        )
         self.assertIn(b"Seminar Organizer", dashboard)
         self.assertNotIn(b"<iframe", dashboard)
         self.assertIn(b'class="certificate-template-qr"', dashboard)
@@ -662,9 +906,18 @@ class WebTests(unittest.TestCase):
         response = self.client.post("/profile", data=updated)
         self.assertEqual(response.status_code, 302)
         profile = self.client.get("/profile")
-        for value in updated.values():
-            self.assertIn(value.encode(), profile.data)
+        for key in ("name", "email", "college"):
+            self.assertIn(updated[key].encode(), profile.data)
+        self.assertNotIn(b'name="student_id"', profile.data)
         self.assertIn(b"Your profile has been updated.", profile.data)
+        con = connect(self.db_path)
+        participant = con.execute(
+            "SELECT name,email,college FROM users WHERE email=?",
+            ("juan.updated@example.com",),
+        ).fetchone()
+        con.close()
+        self.assertEqual(participant["name"], "Juan Updated")
+        self.assertEqual(participant["college"], "Information Technology")
 
         response = self.client.post("/profile", data={
             "name": "Invalid",
@@ -705,6 +958,16 @@ class WebTests(unittest.TestCase):
 
 
 class ExternalApiTests(unittest.TestCase):
+    def test_certificate_dates_use_readable_month_names(self):
+        self.assertEqual(
+            certificate.format_event_date("2026-12-12"),
+            "December 12, 2026",
+        )
+        self.assertEqual(
+            certificate.format_event_date("not-a-date"),
+            "not-a-date",
+        )
+
     def test_qr_failure_still_makes_pdf(self):
         certificate._fetch_qr.cache_clear()
         with patch("services.certificate.requests.get", side_effect=requests.Timeout):
