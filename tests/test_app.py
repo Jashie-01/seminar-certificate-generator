@@ -329,9 +329,10 @@ class WebTests(unittest.TestCase):
         page = self.client.get("/events")
         self.assertEqual(page.status_code, 200)
         self.assertNotIn(b'<label class="field-label" for="event-search">', page.data)
-        self.assertIn(b'aria-label="Search events by title, date, or hours"', page.data)
-        self.assertIn(b'type="search" placeholder="Search by title, date, or hours"', page.data)
-        self.assertIn(b'data-search="Python Seminar 1 2026-11-01 4"', page.data)
+        self.assertIn(b'aria-label="Search events by title"', page.data)
+        self.assertIn(b'type="search" placeholder="Search event titles"', page.data)
+        self.assertIn(b'data-search="Python Seminar 1"', page.data)
+        self.assertNotIn(b'data-search="Python Seminar 1 2026-11-01 4"', page.data)
         self.assertIn(b'data-event-date="2026-11-01"', page.data)
         self.assertIn(b'id="event-date-filter"', page.data)
         self.assertIn(b'<option value="upcoming">Upcoming</option>', page.data)
@@ -356,19 +357,21 @@ class WebTests(unittest.TestCase):
             "/login",
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
-        for url in ("/", "/events", "/verify"):
+        for url in ("/", "/events", "/verify", "/profile"):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertIn(b"/static/landing.css", response.data)
             header = response.data.split(b"</header>", 1)[0]
             self.assertIn(b'class="participant-menu"', header)
             self.assertIn(b"Open participant navigation", header)
-            for label in (b"Dashboard", b"My Certificates", b"Verify Code", b"Events"):
+            for label in (b"Dashboard", b"My Certificates", b"Verify Code", b"Profile"):
                 self.assertIn(label, header)
+            self.assertNotIn(b">Events<", header)
+            self.assertNotIn(b'href="/events">Events</a>', response.data)
             self.assertIn(b'action="/logout"', header)
             self.assertNotIn(b'class="user-identity"', header)
-            self.assertIn(b'class="participant-footer"', response.data)
-            self.assertNotIn(b'class="landing-footer"', response.data)
+            self.assertIn(b'class="landing-footer"', response.data)
+            self.assertNotIn(b'class="participant-footer"', response.data)
             self.assertIn(b"Contact support", response.data)
             if url == "/profile":
                 self.assertIn(b"Your profile", response.data)
@@ -456,9 +459,20 @@ class WebTests(unittest.TestCase):
         response = self.client.get("/profile")
         self.assertEqual(response.status_code, 200)
         participant_nav = response.data.split(b'<nav class="participant-nav"', 1)[1].split(b"</nav>", 1)[0]
-        self.assertLess(participant_nav.index(b'href="/events"'), participant_nav.index(b'href="/profile"'))
+        self.assertNotIn(b'href="/events"', participant_nav)
+        self.assertNotIn(b'href="/events">Events</a>', response.data)
         self.assertIn(b'href="/profile" class="on"', participant_nav)
         self.assertIn(b"Your profile", response.data)
+
+    def test_admin_events_navigation_remains_available(self):
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.get("/admin/events")
+        self.assertEqual(response.status_code, 200)
+        admin_nav = response.data.split(b"<nav", 1)[1].split(b"</nav>", 1)[0]
+        self.assertIn(b'href="/admin/events"', admin_nav)
 
     def test_participant_profile_update_and_validation(self):
         self.assertEqual(self.client.get("/profile").location, "/login")

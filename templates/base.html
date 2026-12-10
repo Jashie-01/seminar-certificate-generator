@@ -4,7 +4,6 @@
   ('/', 'Dashboard'),
   ('/#certs', 'My Certificates'),
   ('/#verify', 'Verify Code'),
-  ('/events', 'Events'),
   ('/profile', 'Profile')
 ] %}
 <!doctype html>
@@ -152,7 +151,6 @@
 
             {% if g.user %}
             <a href="/">My dashboard</a>
-            <a href="/events">Events</a>
             {% else %}
             <a href="{{ '#how-it-works' if view == 'landing' else '/#how-it-works' }}">How it works</a>
             <a href="{{ '#about' if view == 'landing' else '/#about' }}">About SertiPy</a>
