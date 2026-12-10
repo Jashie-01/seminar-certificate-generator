@@ -50,3 +50,31 @@ def deliver(con, cert_id, sandbox, base_url):
     )
     con.commit()
     return status
+
+
+def send_password_setup(email, name, setup_url, sandbox=False):
+    if sandbox:
+        return "Simulated", "Sandbox email delivery is enabled."
+
+    api_key, sender = os.getenv("BREVO_API_KEY"), os.getenv("SENDER_EMAIL")
+    if not api_key or not sender:
+        return "Failed", "Configure BREVO_API_KEY and SENDER_EMAIL to send email."
+
+    try:
+        requests.post(
+            "https://api.brevo.com/v3/smtp/email",
+            timeout=10,
+            headers={"api-key": api_key},
+            json={
+                "sender": {"email": sender, "name": "SertiPy"},
+                "to": [{"email": email}],
+                "subject": "Set your SertiPy password",
+                "textContent": (
+                    f"Hi {name}, set your password using this one-time link: "
+                    f"{setup_url}\nThe link expires in 24 hours."
+                ),
+            },
+        ).raise_for_status()
+    except requests.RequestException as exc:
+        return "Failed", str(exc)[:120]
+    return "Sent", ""

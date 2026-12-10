@@ -1,5 +1,6 @@
 import os, tempfile, unittest
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 import requests
 from app import create_app
 from db import connect
@@ -13,6 +14,12 @@ from pipeline.stages import (
     InvalidRowError,
 )
 from services import certificate
+from services.password_setup import (
+    TOKEN_LIFETIME,
+    consume_password_setup_token,
+    find_password_setup_user,
+    issue_password_setup_token,
+)
 from scripts.seed import seed
 
 ROW = {"name": " ana  cruz ", "email": "ANA@x.com"}
@@ -56,6 +63,21 @@ class StageTests(unittest.TestCase):
         self.assertEqual(len(Store(con, 1).run(rows)), 1)
         self.assertEqual(Store(con, 1).run(rows), [])
         self.assertEqual(Store(con, 1).run([]), [])
+        con.close()
+
+
+class PasswordSetupTests(unittest.TestCase):
+    def test_password_setup_token_expires_at_24_hours(self):
+        con = connect(":memory:")
+        seed(con)
+        with patch("services.password_setup.time.time", return_value=1000):
+            token = issue_password_setup_token(con, 21)
+        with patch(
+            "services.password_setup.time.time",
+            return_value=1000 + TOKEN_LIFETIME,
+        ):
+            self.assertIsNone(find_password_setup_user(con, token))
+            self.assertFalse(consume_password_setup_token(con, token, "unused"))
         con.close()
 
 
@@ -129,8 +151,163 @@ class WebTests(unittest.TestCase):
             self.assertIn(b'action="/logout"', header)
             self.assertNotIn(b'class="landing-footer"', response.data)
             self.assertNotIn(b'class="participant-footer"', response.data)
+        participants_page = self.client.get("/admin/participants")
+        self.assertIn(b'class="upload-heading participants-heading"', participants_page.data)
+        self.assertIn(b"Total participants", participants_page.data)
+        self.assertIn(b"Organizations", participants_page.data)
+        self.assertIn(b"Missing student IDs", participants_page.data)
+        self.assertIn(b'<a class="btn" href="/admin/generator">Upload a CSV</a>', participants_page.data)
+        self.assertIn(b'data-modal-open="add-participant"', participants_page.data)
+        self.assertIn(b'action="/participants/add"', participants_page.data)
+        self.assertIn(b'id="organization-filter"', participants_page.data)
+        self.assertIn(b'data-participant-row', participants_page.data)
+        self.assertIn(b'class="event-action-buttons"', participants_page.data)
+        self.assertIn(b'<dialog class="app-modal" id="edit-participant-', participants_page.data)
+        self.assertIn(b'participants-scrollable', participants_page.data)
+        self.assertIn(b'/static/js/participants-search.js', participants_page.data)
         self.assertEqual(self.client.post("/seminars/1/delete").status_code, 302)
         self.assertEqual(self.client.post("/participants/22/delete").status_code, 302)
+
+    def test_add_participant_creates_certificate_and_password_setup(self):
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        with patch("routes.admin.deliver", return_value="Simulated") as deliver_mock, patch(
+            "routes.admin.send_password_setup", return_value=("Simulated", "")
+        ) as setup_mock:
+            response = self.client.post(
+                "/participants/add",
+                data={
+                    "name": "  Alex Sample ",
+                    "email": "ALEX@example.com",
+                    "student_id": "S-101",
+                    "college": "PSU",
+                    "seminar_id": "1",
+                    "sandbox": "on",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/admin/participants")
+        deliver_mock.assert_called_once()
+        setup_mock.assert_called_once()
+
+        setup_url = setup_mock.call_args[0][2]
+        token = parse_qs(urlsplit(setup_url).query)["token"][0]
+        con = connect(self.db_path)
+        user = con.execute(
+            "SELECT id,name,email FROM users WHERE email=?",
+            ("alex@example.com",),
+        ).fetchone()
+        certificate = con.execute(
+            "SELECT id FROM certificates WHERE user_id=? AND seminar_id=1",
+            (user["id"],),
+        ).fetchone()
+        stored_token = con.execute(
+            "SELECT token_hash FROM password_setup_tokens WHERE user_id=?",
+            (user["id"],),
+        ).fetchone()
+        self.assertIsNotNone(certificate)
+        self.assertIsNotNone(stored_token)
+        self.assertNotEqual(stored_token["token_hash"], token)
+        con.close()
+
+        setup_page = self.client.get(f"/set-password?token={token}")
+        self.assertEqual(setup_page.status_code, 200)
+        self.assertIn(b"Set your password", setup_page.data)
+        self.assertEqual(
+            self.client.post(
+                "/set-password",
+                data={"token": token, "password": "NewPassword123!"},
+            ).location,
+            "/login",
+        )
+        self.assertEqual(
+            self.client.post(
+                "/login",
+                data={"email": "alex@example.com", "password": "NewPassword123!"},
+            ).location,
+            "/",
+        )
+        self.assertEqual(
+            self.client.post(
+                "/set-password",
+                data={"token": token, "password": "AnotherPassword123!"},
+            ).location,
+            "/password-setup",
+        )
+
+    def test_add_participant_rejects_existing_email(self):
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        with patch("routes.admin.deliver") as deliver_mock, patch(
+            "routes.admin.send_password_setup"
+        ) as setup_mock:
+            response = self.client.post(
+                "/participants/add",
+                data={
+                    "name": "Duplicate Participant",
+                    "email": "participant1@example.com",
+                    "seminar_id": "1",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        deliver_mock.assert_not_called()
+        setup_mock.assert_not_called()
+        con = connect(self.db_path)
+        self.assertEqual(
+            con.execute(
+                "SELECT COUNT(*) FROM users WHERE email='participant1@example.com'"
+            ).fetchone()[0],
+            1,
+        )
+        con.close()
+
+    def test_add_participant_rejects_invalid_email(self):
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        with patch("routes.admin.deliver") as deliver_mock, patch(
+            "routes.admin.send_password_setup"
+        ) as setup_mock:
+            response = self.client.post(
+                "/participants/add",
+                data={
+                    "name": "Invalid Email",
+                    "email": "not-an-email",
+                    "seminar_id": "1",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        deliver_mock.assert_not_called()
+        setup_mock.assert_not_called()
+        con = connect(self.db_path)
+        self.assertEqual(
+            con.execute(
+                "SELECT COUNT(*) FROM users WHERE email='not-an-email'"
+            ).fetchone()[0],
+            0,
+        )
+        con.close()
+
+    def test_password_setup_request_sends_generic_response(self):
+        with patch(
+            "routes.auth.send_password_setup", return_value=("Sent", "")
+        ) as setup_mock:
+            response = self.client.post(
+                "/password-setup", data={"email": "participant1@example.com"}
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/password-setup")
+        setup_mock.assert_called_once()
+        self.client.post(
+            "/password-setup", data={"email": "participant1@example.com"}
+        )
+        setup_mock.assert_called_once()
+        self.assertIn(
+            "If that email belongs to a participant",
+            self.client.get("/password-setup").get_data(as_text=True),
+        )
+
+        with patch("routes.auth.send_password_setup") as unknown_mock:
+            self.client.post(
+                "/password-setup", data={"email": "missing@example.com"}
+            )
+        unknown_mock.assert_not_called()
 
     def test_events_scroll_after_eight_rows(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})

@@ -121,6 +121,13 @@
     {% block hero %}{% endblock %}
 
     <main>
+      {% with messages = get_flashed_messages() %}
+      {% if messages %}
+      <div class="flash-messages" aria-live="polite">
+        {% for message in messages %}<p class="flash-message">{{ message }}</p>{% endfor %}
+      </div>
+      {% endif %}
+      {% endwith %}
       {% block content %}{% endblock %}
     </main>
 

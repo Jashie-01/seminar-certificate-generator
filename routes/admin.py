@@ -1,14 +1,15 @@
 """Admin routes."""
 
-import os, sqlite3
+import csv, io, os, sqlite3
 from datetime import date
 from flask import Response, abort, flash, g, jsonify, redirect, request, url_for
 from pipeline.run import run_pipeline
 from pipeline.stages import PipelineError
 from services.certificate import make_pdf
-from services.mailer import deliver
+from services.mailer import deliver, send_password_setup
+from services.password_setup import issue_password_setup_token
 from pipeline.stages import Acquire, Validate, Clean
-from routes.common import parse_seminar, admin_only, q, page
+from routes.common import absolute_url, parse_seminar, admin_only, q, page
 
 
 def init(app):
@@ -17,6 +18,20 @@ def init(app):
     def admin(tab):
         if tab not in ("events", "participants", "generator", "logs", "pipeline"):
             abort(404)
+        people = q("SELECT * FROM users WHERE role='participant' ORDER BY id DESC")
+        participant_stats = {
+            "total": len(people),
+            "organizations": len(
+                {
+                    (person["college"] or "").strip().casefold()
+                    for person in people
+                    if (person["college"] or "").strip()
+                }
+            ),
+            "missing_student_ids": sum(
+                not (person["student_id"] or "").strip() for person in people
+            ),
+        }
         logs = q(
             """SELECT d.*,c.code,u.name,u.email FROM deliveries d JOIN certificates c ON c.id=d.certificate_id
                     JOIN users u ON u.id=c.user_id ORDER BY d.sent_at DESC, d.id DESC LIMIT 100"""
@@ -26,7 +41,8 @@ def init(app):
             logs=logs,
             failed=[r for r in logs if r["status"] == "Failed"],
             seminars=q("SELECT * FROM seminars ORDER BY id DESC"),
-            people=q("SELECT * FROM users WHERE role='participant' ORDER BY id DESC"),
+            people=people,
+            participant_stats=participant_stats,
             runs=q("SELECT * FROM pipeline_runs ORDER BY id DESC LIMIT 15"),
         )
 
@@ -130,6 +146,77 @@ def init(app):
         except (PipelineError, UnicodeDecodeError) as exc:
             flash(f"Import failed: {exc}")
         return redirect("/admin/generator")
+
+    @app.post("/participants/add")
+    @admin_only
+    def add_participant():
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        student_id = request.form.get("student_id", "").strip()
+        college = request.form.get("college", "").strip()
+        seminar_id = request.form.get("seminar_id", "").strip()
+
+        if (
+            len(name) > 120
+            or len(email) > 254
+            or len(student_id) > 100
+            or len(college) > 120
+        ):
+            flash("Name, email, ID, or organization is too long.")
+            return redirect("/admin/participants")
+        if not seminar_id or not q("SELECT id FROM seminars WHERE id=?", seminar_id):
+            flash("Choose a seminar before adding a participant.")
+            return redirect("/admin/participants")
+        if email and q("SELECT id FROM users WHERE email=?", email):
+            flash("That email already has an account.")
+            return redirect("/admin/participants")
+
+        csv_file = io.StringIO(newline="")
+        writer = csv.writer(csv_file)
+        writer.writerow(("name", "email", "student_id", "organization"))
+        writer.writerow((name, email, student_id, college))
+        try:
+            log = run_pipeline(g.db, csv_file.getvalue(), int(seminar_id))
+        except PipelineError as exc:
+            flash(f"Participant could not be added: {exc}")
+            return redirect("/admin/participants")
+
+        if log[-1][2] != 1:
+            errors = "; ".join(log[1][3])
+            flash(f"Participant could not be added: {errors or 'Check the submitted details.'}")
+            return redirect("/admin/participants")
+
+        certificate = g.db.execute(
+            """SELECT c.id,u.id user_id,u.name,u.email FROM certificates c
+            JOIN users u ON u.id=c.user_id WHERE u.email=? AND c.seminar_id=?""",
+            (email, int(seminar_id)),
+        ).fetchone()
+        if not certificate:
+            flash("Participant data was processed, but no certificate was found. Check pipeline runs.")
+            return redirect("/admin/participants")
+
+        token = issue_password_setup_token(g.db, certificate["user_id"])
+        g.db.commit()
+        sandbox = "sandbox" in request.form
+        certificate_status = deliver(
+            g.db, certificate["id"], sandbox, request.host_url
+        )
+        try:
+            setup_url = absolute_url(url_for("set_password_page", token=token))
+        except RuntimeError as exc:
+            setup_status, setup_reason = "Failed", str(exc)
+        else:
+            setup_status, setup_reason = send_password_setup(
+                certificate["email"], certificate["name"], setup_url, sandbox
+            )
+        message = (
+            f"Participant added and certificate created. Certificate email: "
+            f"{certificate_status}. Password setup email: {setup_status}."
+        )
+        if setup_status == "Failed":
+            message += f" {setup_reason}"
+        flash(message)
+        return redirect("/admin/participants")
 
     @app.post("/seminars/<int:sid>/<action>")
     @admin_only

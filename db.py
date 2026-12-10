@@ -6,6 +6,11 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
  password TEXT NOT NULL, role TEXT NOT NULL,
  student_id TEXT DEFAULT '', college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE);
+CREATE TABLE IF NOT EXISTS password_setup_tokens(
+ token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS password_setup_limits(
+ user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, last_sent_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS seminars(id INTEGER PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL, hours REAL DEFAULT 4,
  template TEXT DEFAULT 'for actively participating in {event_title}, held on {event_date}');
 CREATE TABLE IF NOT EXISTS deliveries(id INTEGER PRIMARY KEY, certificate_id INTEGER UNIQUE REFERENCES certificates(id) ON DELETE CASCADE,
