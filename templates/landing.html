@@ -108,12 +108,18 @@
   <section class="landing-section verify-section" id="verify">
     <div class="landing-section-inner">
 
+      {% set admin_verify_page = (verify_only|default(false)) and g.user and g.user.role == 'admin' %}
+      {% if not admin_verify_page %}
       <div class="section-heading">
         <h2>Verify a certificate</h2>
         <p>Enter the unique certificate code to check its validity.</p>
       </div>
+      {% endif %}
 
       <form class="box verification-form" action="/verify" method="GET" data-anchor="verify">
+        {% if admin_verify_page %}
+        <h2>Verify a certificate</h2>
+        {% endif %}
         <label for="certificate-code">Certificate code</label>
         <div class="verification-controls">
           <input

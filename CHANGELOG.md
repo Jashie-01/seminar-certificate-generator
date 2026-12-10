@@ -29,6 +29,9 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Moved the admin verification heading into its form card, removed the page description, and right-aligned Verify.
+- Applied compact circular verification result icons to the admin verification page.
+- Refined certificates with larger typography and logo, borderless accents, a lower-left QR, and an underline below the participant name.
 - Stacked the batch generator's upload, seminar setup, and generation steps vertically with clear readiness states.
 - Kept delivery history and the resend queue on the dedicated Delivery Logs page instead of repeating them in Batch Generator.
 - Reworked Delivery Logs into a full-width searchable table with status, seminar, and UTC date filters.

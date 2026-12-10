@@ -956,6 +956,18 @@ class WebTests(unittest.TestCase):
         lowercase = self.client.get("/verify?code=cert-2026-sample01")
         self.assertIn(b"Certificate verified.", lowercase.data)
 
+    def test_admin_verification_lookup_uses_admin_card_layout(self):
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        response = self.client.get("/verify")
+        form_start = response.data.index(b'<form class="box verification-form"')
+        form_end = response.data.index(b"</form>", form_start)
+        form = response.data[form_start:form_end]
+
+        self.assertIn(b"<h2>Verify a certificate</h2>", form)
+        self.assertNotIn(b"Enter the unique certificate code to check its validity.", response.data)
+
 
 class ExternalApiTests(unittest.TestCase):
     def test_certificate_dates_use_readable_month_names(self):
