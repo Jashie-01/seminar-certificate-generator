@@ -21,6 +21,9 @@ Keep entries concise and mention relevant tests when applicable.
 - Place the Verify button beside the certificate code input.
 - Show circular check and X icons for valid and invalid certificate results.
 - Match verification icons to the solid-color reference design.
+- Replace the participant identity line with a mobile hamburger menu for participant navigation.
+- Remove the border from mobile hamburger icons.
+- Style the participant mobile menu as a full-width, left-aligned dropdown.
 
 ### Fixed
 

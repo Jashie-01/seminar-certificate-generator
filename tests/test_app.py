@@ -131,7 +131,10 @@ class WebTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn(b"/static/landing.css", response.data)
             header = response.data.split(b"</header>", 1)[0]
-            self.assertNotIn(b"<details>", header)
+            self.assertIn(b'class="participant-menu"', header)
+            self.assertIn(b"Open participant navigation", header)
+            for label in (b"Dashboard", b"My Certificates", b"Verify Code", b"Events"):
+                self.assertIn(label, header)
             self.assertIn(b'action="/logout"', header)
 
     def test_verify(self):

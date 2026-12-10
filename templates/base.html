@@ -1,5 +1,11 @@
 
 {% set adm = g.user and g.user.role == 'admin' %}
+{% set participant_links = [
+  ('/', 'Dashboard'),
+  ('/#certs', 'My Certificates'),
+  ('/verify', 'Verify Code'),
+  ('/events', 'Events')
+] %}
 <!doctype html>
 <html lang="en">
   <head>
@@ -27,7 +33,25 @@
 
       {% if g.user %}
       <div class="user-actions">
-        <span class="user-identity">{{ g.user.name }} · {{ g.user.role|title }}</span>
+        {% if not adm %}
+        <details class="participant-menu">
+          <summary aria-label="Open participant navigation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </summary>
+          <nav class="participant-menu-links" aria-label="Participant menu">
+            {% for url, label in participant_links %}
+            <a href="{{ url }}" {% if url == request.path %}class="on"{% endif %}>
+              {{ label }}
+            </a>
+            {% endfor %}
+          </nav>
+        </details>
+        {% endif %}
+        <span class="user-identity{% if not adm %} participant-identity{% endif %}">
+          {{ g.user.name }} · {{ g.user.role|title }}
+        </span>
         <form method="post" action="/logout">
           {{ csrf() }}
           <button type="submit">Log out</button>
@@ -83,12 +107,7 @@
         ('/admin/logs', 'Delivery Logs'),
         ('/verify', 'Verification Lookup'),
         ('/admin/pipeline', 'System Pipeline')
-      ] if adm else [
-        ('/', 'Dashboard'),
-        ('/#certs', 'My Certificates'),
-        ('/verify', 'Verify Code'),
-        ('/events', 'Events')
-      ] %}
+        ] if adm else participant_links %}
 
       {% for url, label in links %}
       <a href="{{ url }}" {% if url == request.path %}class="on"{% endif %}>

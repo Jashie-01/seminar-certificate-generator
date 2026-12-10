@@ -49,6 +49,10 @@
   color: var(--landing-ink);
 }
 
+.landing-page .participant-menu {
+  display: none;
+}
+
 .landing-page .box {
   background: #fff;
   border-color: var(--landing-border);
@@ -248,7 +252,7 @@
   padding: .5rem;
   color: #334155;
   background: transparent;
-  border-color: transparent;
+  border: 0;
 }
 
 .landing-page .landing-menu-toggle svg {
@@ -716,6 +720,79 @@
   .landing-page:not([data-view="landing"]) header > .user-actions {
     order: 2;
     margin-left: auto;
+  }
+
+  .landing-page .participant-identity,
+  .landing-page .participant-nav {
+    display: none;
+  }
+
+  .landing-page .participant-menu {
+    display: block;
+  }
+
+  .landing-page .participant-menu > summary {
+    display: flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: .75rem;
+    color: var(--landing-ink);
+    cursor: pointer;
+    list-style: none;
+    background: transparent;
+  }
+
+  .landing-page .participant-menu > summary:focus-visible {
+    outline: 2px solid var(--a);
+    outline-offset: 2px;
+  }
+
+  .landing-page .participant-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .landing-page .participant-menu > summary svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .landing-page .participant-menu-links {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .1rem;
+    margin: 0;
+    padding: .6rem 4% .9rem;
+    border-bottom: 1px solid var(--landing-border);
+    background: rgba(255, 255, 255, .98);
+    box-shadow: 0 12px 20px rgba(15, 23, 42, .08);
+  }
+
+  .landing-page .participant-menu[open] .participant-menu-links {
+    display: flex;
+  }
+
+  .landing-page .participant-menu-links a {
+    padding: .7rem .25rem;
+    border: 0;
+    color: var(--landing-muted);
+    font-size: .9rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .landing-page .participant-menu-links a:hover,
+  .landing-page .participant-menu-links a:focus-visible,
+  .landing-page .participant-menu-links a.on {
+    color: var(--a);
   }
 
   .landing-page[data-view="landing"] .landing-nav {
