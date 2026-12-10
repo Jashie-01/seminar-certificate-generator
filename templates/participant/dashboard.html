@@ -1,21 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="dashboard-stack">
-  <section class="profile-banner" aria-labelledby="profile-name">
-    <h1 id="profile-name">{{ g.user.name }}</h1>
-    <p class="profile-id">ID: {{ g.user.student_id or 'Not provided' }}</p>
-    <p class="profile-college">{{ g.user.college or 'College or organization not provided' }}</p>
-    <p class="profile-registered">Registered on {{ g.user.created }}</p>
-  </section>
+  <div class="dashboard-overview">
+    <section class="profile-banner" aria-labelledby="profile-name">
+      <h1 id="profile-name">{{ g.user.name }}</h1>
+      <p class="profile-id">ID: {{ g.user.student_id or 'Not provided' }}</p>
+      <p class="profile-college">{{ g.user.college or 'College or organization not provided' }}</p>
+      <p class="profile-registered">Registered on {{ g.user.created }}</p>
+    </section>
 
-  <section class="box dashboard-summary" aria-labelledby="summary-heading">
-    <h2 id="summary-heading">Your summary</h2>
-    <div class="stats">
-      <div><b>{{ certs|length }}</b><span>Seminars attended</span></div>
-      <div><b>{{ certs|length }}</b><span>Verified certificates</span></div>
-      <div><b>{{ hours|int }}</b><span>Training hours</span></div>
-    </div>
-  </section>
+    <section class="box dashboard-summary" aria-labelledby="summary-heading">
+      <h2 id="summary-heading">Your summary</h2>
+      <div class="stats">
+        <div><b>{{ certs|length }}</b><span>Seminars attended</span></div>
+        <div><b>{{ certs|length }}</b><span>Verified certificates</span></div>
+        <div><b>{{ hours|int }}</b><span>Training hours</span></div>
+      </div>
+    </section>
+  </div>
 
   <section class="box dashboard-certificates" id="certs" aria-labelledby="certificates-heading">
     <div class="certificates-heading">

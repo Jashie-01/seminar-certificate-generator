@@ -189,22 +189,72 @@ class WebTests(unittest.TestCase):
             for label in (b"Dashboard", b"My Certificates", b"Verify Code", b"Events"):
                 self.assertIn(label, header)
             self.assertIn(b'action="/logout"', header)
+            self.assertNotIn(b'class="user-identity"', header)
             self.assertIn(b'class="participant-footer"', response.data)
             self.assertNotIn(b'class="landing-footer"', response.data)
             self.assertIn(b"Contact support", response.data)
+            if url == "/profile":
+                self.assertIn(b"Your profile", response.data)
+                self.assertIn(b'href="/profile" class="on"', response.data)
+                self.assertIn(b'name="student_id"', response.data)
             if url == "/":
                 dashboard = response.data
         profile_start = dashboard.index(b'class="profile-banner"')
         summary_start = dashboard.index(b'class="box dashboard-summary"')
         certificates_start = dashboard.index(b'class="box dashboard-certificates"')
+        self.assertIn(b'<div class="dashboard-overview">', dashboard)
         self.assertLess(profile_start, summary_start)
         self.assertLess(summary_start, certificates_start)
+        self.assertIn(b'</section>\n  </div>\n\n  <section class="box dashboard-certificates"', dashboard)
         self.assertNotIn(b'class="avatar"', dashboard)
         self.assertIn(b"Juan dela Cruz", dashboard)
         self.assertIn(b"2023-0412", dashboard)
         self.assertIn(b"Seminars attended", dashboard)
         self.assertIn(b"Verified certificates", dashboard)
         self.assertIn(b"Training hours", dashboard)
+
+    def test_profile_is_available_beside_events(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.get("/profile")
+        self.assertEqual(response.status_code, 200)
+        participant_nav = response.data.split(b'<nav class="participant-nav"', 1)[1].split(b"</nav>", 1)[0]
+        self.assertLess(participant_nav.index(b'href="/events"'), participant_nav.index(b'href="/profile"'))
+        self.assertIn(b'href="/profile" class="on"', participant_nav)
+        self.assertIn(b"Your profile", response.data)
+
+    def test_participant_profile_update_and_validation(self):
+        self.assertEqual(self.client.get("/profile").location, "/login")
+        self.client.post("/login", data={"email": "participant1@example.com", "password": "Test1234!"})
+
+        updated = {
+            "name": "Juan Updated",
+            "email": "juan.updated@example.com",
+            "student_id": "PSU-2042",
+            "college": "Information Technology",
+        }
+        response = self.client.post("/profile", data=updated)
+        self.assertEqual(response.status_code, 302)
+        profile = self.client.get("/profile")
+        for value in updated.values():
+            self.assertIn(value.encode(), profile.data)
+        self.assertIn(b"Your profile has been updated.", profile.data)
+
+        response = self.client.post("/profile", data={
+            "name": "Invalid",
+            "email": "admin1@example.com",
+            "student_id": "OTHER",
+            "college": "Other",
+        })
+        self.assertEqual(response.status_code, 302)
+        profile = self.client.get("/profile")
+        self.assertIn(b"juan.updated@example.com", profile.data)
+        self.assertIn(b"That email is already in use", profile.data)
+
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        self.assertEqual(self.client.get("/profile").status_code, 403)
 
     def test_verify(self):
         valid = self.client.get("/verify?code=CERT-2026-SAMPLE01")

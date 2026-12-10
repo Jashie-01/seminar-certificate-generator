@@ -43,6 +43,7 @@ PAGES = {
     "login": "auth",
     "register": "auth",
     "dashboard": "participant/dashboard",
+    "profile": "participant/profile",
     "events": "events",
     "participants": "admin/participants",
     "pipeline": "admin/pipeline",

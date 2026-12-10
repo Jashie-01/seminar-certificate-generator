@@ -164,6 +164,100 @@
   max-width: 28rem;
 }
 
+.landing-page .participant-profile {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.landing-page .profile-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.landing-page .profile-page-heading h1 {
+  margin: 0;
+  color: var(--landing-ink);
+  font-size: 1.6rem;
+  letter-spacing: -.03em;
+}
+
+.landing-page .profile-page-heading p {
+  margin: .25rem 0 0;
+}
+
+.landing-page .profile-page-heading .profile-eyebrow {
+  margin: 0 0 .25rem;
+  color: var(--a);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.landing-page .profile-role {
+  flex: 0 0 auto;
+  padding: .3rem .7rem;
+  color: var(--a);
+  background: #eef3ff;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+.landing-page .profile-notice {
+  margin: 0 0 1rem;
+  padding: .7rem .85rem;
+  border: 1px solid #bbf7d0;
+  border-radius: .7rem;
+  color: #166534;
+  background: #f0fdf4;
+}
+
+.landing-page .profile-notice.error {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.landing-page .profile-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem 1rem;
+}
+
+.landing-page .profile-form-grid label {
+  min-width: 0;
+}
+
+.landing-page .profile-form-grid .profile-wide {
+  grid-column: 1 / -1;
+}
+
+.landing-page .profile-field-hint {
+  margin-left: .25rem;
+  font-size: .75rem;
+  font-weight: 400;
+}
+
+.landing-page .profile-form-grid input {
+    margin-top: .35rem;
+    font-weight: 400;
+}
+
+.landing-page .profile-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--landing-border);
+}
+
 .landing-page[data-view="verify"] main > form.box {
   max-width: 42rem;
   margin-right: auto;
@@ -176,11 +270,31 @@
   gap: 1.15rem;
 }
 
+.landing-page .dashboard-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr);
+  gap: 1.15rem;
+  align-items: stretch;
+}
+
+.landing-page .dashboard-overview > .box {
+  margin: 0;
+}
+
+.landing-page .dashboard-summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .landing-page .dashboard-stack > .box {
   margin: 0;
 }
 
 .landing-page .profile-banner {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: clamp(1.5rem, 4vw, 2.5rem);
   color: #fff;
   background: linear-gradient(120deg, #2356ff, #1d4ed8);
@@ -202,6 +316,8 @@
 }
 
 .landing-page .profile-id {
+  align-self: flex-start;
+  max-width: 100%;
   display: inline-block;
   padding: .2rem .7rem;
   color: #fff;
@@ -989,6 +1105,19 @@
 
   .landing-page .landing-menu-toggle {
     padding: .45rem;
+  }
+
+  .landing-page .profile-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-page .profile-form-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .landing-page .dashboard-overview {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .landing-page .step-grid {
