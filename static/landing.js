@@ -16,7 +16,7 @@ if (menuToggle && landingNav) {
   });
 }
 
-const verificationForm = document.querySelector(".verify-section form");
+const verificationForm = document.querySelector(".verify-section form, .dashboard-verify");
 
 if (verificationForm) {
   verificationForm.addEventListener("submit", async (event) => {
@@ -51,7 +51,9 @@ if (verificationForm) {
         verificationForm.insertAdjacentElement("afterend", result);
       }
 
-      history.replaceState(null, "", `${url.pathname}?${url.searchParams}#verify`);
+      if (!verificationForm.classList.contains("dashboard-verify")) {
+        history.replaceState(null, "", `${url.pathname}?${url.searchParams}#verify`);
+      }
       verificationForm.elements.namedItem("code").value = code.toUpperCase();
     } catch (error) {
       console.error("Certificate verification failed:", error);

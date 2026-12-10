@@ -390,6 +390,64 @@ class WebTests(unittest.TestCase):
         self.assertIn(b"Verified certificates", dashboard)
         self.assertIn(b"Training hours", dashboard)
 
+    def test_verify_code_navigation_targets_dashboard(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        dashboard = self.client.get("/").data
+        self.assertIn(b'href="/#verify"', dashboard)
+        self.assertIn(
+            b'<form id="verify" class="box dashboard-verify" action="/verify#verify">',
+            dashboard,
+        )
+        self.assertIn(b'<button type="submit" class="ghost">Verify</button>', dashboard)
+        self.assertIn(b'/static/landing.js', dashboard)
+        self.assertIn(b'href="/verify?code=CERT-2026-SAMPLE03#verify"', dashboard)
+
+    def test_certificate_pdf_download_header(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        with patch("routes.participant.make_pdf", return_value=b"%PDF-test"):
+            download = self.client.get("/certificates/CERT-2026-SAMPLE01.pdf")
+        self.assertEqual(download.mimetype, "application/pdf")
+        self.assertEqual(
+            download.headers["Content-Disposition"],
+            'attachment; filename="sertipy-certificate.pdf"',
+        )
+
+    def test_certificate_cards_offer_preview_and_actions(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        with patch.dict(os.environ, {"ORG_NAME": "", "SIGNATORY": ""}):
+            dashboard = self.client.get("/").data
+        self.assertIn(b'class="certificate-preview-trigger"', dashboard)
+        self.assertIn(b'class="app-modal certificate-preview-dialog"', dashboard)
+        self.assertIn(b'class="certificate-template-paper"', dashboard)
+        self.assertIn(
+            b'aria-label="Certificate template preview for Python Seminar 3. Layout preview only; not the issued certificate image."',
+            dashboard,
+        )
+        self.assertNotIn(b'class="certificate-preview-toolbar"', dashboard)
+        self.assertNotIn(b"Certificate template preview:", dashboard)
+        self.assertIn(b"for actively participating in Python Seminar 3, held on 2026-11-03", dashboard)
+        self.assertIn(b"Pangasinan State University", dashboard)
+        self.assertIn(b"Seminar Organizer", dashboard)
+        self.assertNotIn(b"<iframe", dashboard)
+        self.assertIn(b'class="certificate-template-qr"', dashboard)
+        self.assertIn(b'aria-label="Exit certificate preview"', dashboard)
+        self.assertIn(b'class="btn certificate-verify-button"', dashboard)
+        self.assertIn(b'download="sertipy-certificate.pdf"', dashboard)
+        self.assertIn(b'/static/js/modal.js', dashboard)
+        self.assertLess(
+            dashboard.index(b'class="certificate-details"'),
+            dashboard.index(b'class="certificate-actions"'),
+        )
+
     def test_profile_is_available_beside_events(self):
         self.client.post(
             "/login",
@@ -434,6 +492,9 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.get("/profile").status_code, 403)
 
     def test_verify(self):
+        public_home = self.client.get("/")
+        self.assertIn(b'href="/verify#verify"', public_home.data)
+
         valid = self.client.get("/verify?code=CERT-2026-SAMPLE01")
         self.assertIn(b'data-view="landing"', valid.data)
         self.assertIn(b'action="/verify#verify"', valid.data)

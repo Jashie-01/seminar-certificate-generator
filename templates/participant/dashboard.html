@@ -24,17 +24,67 @@
       <h2 id="certificates-heading">My earned certificates</h2>
       <small>{{ certs|length }} issued</small>
     </div>
-    {% for c in certs %}<article class="certificate-item"><div class="thumb certificate-thumb">CERTIFICATE</div><div class="certificate-details"><h3>{{ c.title }}</h3><small>Issued {{ c.date }} · {{ c.hours|int }} hours</small><p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
-    <div class="certificate-actions"><a class="btn ghost" href="/certificates/{{ c.code }}.pdf">Download PDF</a> <a href="/verify?code={{ c.code }}">View verification link</a></div></div></article>
-    {% else %}<p>No certificates yet. They appear after an organizer issues them.</p>{% endfor %}
+    {% for c in certs %}
+    <article class="certificate-item">
+      <button class="certificate-preview-trigger" type="button"
+              data-modal-open="certificate-preview-{{ loop.index }}"
+              aria-label="Preview certificate for {{ c.title }}">
+        <span class="thumb certificate-thumb">CERTIFICATE</span>
+      </button>
+      <div class="certificate-details">
+        <h3>{{ c.title }}</h3>
+        <small>Issued {{ c.date }} · {{ c.hours|int }} hours</small>
+        <p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
+      </div>
+      <div class="certificate-actions">
+        <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="sertipy-certificate.pdf">Download PDF</a>
+        <a class="btn certificate-verify-button" href="/verify?code={{ c.code }}#verify">View verification link</a>
+      </div>
+    </article>
+    <dialog class="app-modal certificate-preview-dialog" id="certificate-preview-{{ loop.index }}"
+            aria-label="Certificate template preview for {{ c.title }}. Layout preview only; not the issued certificate image.">
+      <div class="certificate-preview-shell">
+        <button class="app-modal-close certificate-preview-close" type="button"
+                data-modal-close aria-label="Exit certificate preview">&times;</button>
+        <div class="certificate-preview-stage">
+          <article class="certificate-template-paper" aria-label="Certificate template preview for {{ c.title }}">
+            <img class="certificate-template-logo" src="/static/logo.png" alt="">
+            <p class="certificate-template-organization">{{ org_name }}</p>
+            <h3 class="certificate-template-title">Certificate of Participation</h3>
+            <p class="certificate-template-intro">is presented to</p>
+            <p class="certificate-template-name">{{ c.name }}</p>
+            <p class="certificate-template-description">{{ c.preview_text }}</p>
+            <div class="certificate-template-footer">
+              <div class="certificate-template-signatory">
+                <strong>{{ signatory }}</strong>
+                <span>Authorized signatory</span>
+              </div>
+              <div class="certificate-template-qr" aria-label="QR placeholder in the certificate template">
+                <span>QR</span>
+                <small>Placeholder</small>
+              </div>
+            </div>
+            <p class="certificate-template-code">Code {{ c.code }}. Verify at {{ c.verify_url }}</p>
+          </article>
+        </div>
+      </div>
+    </dialog>
+    {% else %}
+    <p>No certificates yet. They appear after an organizer issues them.</p>
+    {% endfor %}
   </section>
 
-  <form class="box dashboard-verify" action="/verify">
+  <form id="verify" class="box dashboard-verify" action="/verify#verify">
     <h2>Verify certificate code</h2>
     <input name="code" placeholder="CERT-2026-XXXXXX" required>
-    <button class="ghost">Verify</button>
+    <button type="submit" class="ghost">Verify</button>
     <small>Public verification page, QR enabled</small>
   </form>
 </div>
 
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/landing.js" defer></script>
+<script src="/static/js/modal.js" defer></script>
 {% endblock %}

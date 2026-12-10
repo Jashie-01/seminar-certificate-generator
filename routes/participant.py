@@ -1,10 +1,11 @@
 """Participant routes."""
 
+import os
 import re
 import sqlite3
 from datetime import date
 from flask import Response, abort, flash, g, redirect, request, url_for
-from services.certificate import make_pdf
+from services.certificate import fill, make_pdf
 from routes.common import CERTS, q, page
 
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -16,8 +17,28 @@ def init(app):
             return page("landing")
         if g.user["role"] == "admin":
             return redirect("/admin/generator")
-        certs = q(CERTS + " WHERE u.id=? ORDER BY s.date DESC", g.user["id"])
-        return page("dashboard", certs=certs, hours=sum(c["hours"] for c in certs))
+        certs = []
+        for row in q(CERTS + " WHERE u.id=? ORDER BY s.date DESC", g.user["id"]):
+            cert = dict(row)
+            cert["preview_text"] = fill(
+                cert["template"] or "for attending {event_title} on {event_date}",
+                {
+                    "participant_name": cert["name"],
+                    "email": cert["email"],
+                    "event_title": cert["title"],
+                    "event_date": cert["date"],
+                    "certificate_code": cert["code"],
+                },
+            )
+            cert["verify_url"] = url_for("verify", code=cert["code"], _external=True)
+            certs.append(cert)
+        return page(
+            "dashboard",
+            certs=certs,
+            hours=sum(c["hours"] for c in certs),
+            org_name=os.getenv("ORG_NAME") or "Pangasinan State University",
+            signatory=os.getenv("SIGNATORY") or "Seminar Organizer",
+        )
 
     @app.route("/profile", methods=["GET", "POST"])
     def profile():
@@ -70,7 +91,7 @@ def init(app):
         ):
             abort(403)
         link = url_for("verify", code=code, _external=True)
-        return Response(
+        response = Response(
             make_pdf(
                 cert["name"],
                 cert["title"],
@@ -82,3 +103,5 @@ def init(app):
             ),
             mimetype="application/pdf",
         )
+        response.headers["Content-Disposition"] = 'attachment; filename="sertipy-certificate.pdf"'
+        return response

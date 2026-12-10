@@ -76,7 +76,7 @@ def make_pdf(
         pdf.set_xy(20, y)
         pdf.cell(257, 12, latin(text), align="C")
 
-    line(32, os.getenv("ORG_NAME", "Pangasinan State University"), 16)
+    line(32, os.getenv("ORG_NAME") or "Pangasinan State University", 16)
     line(52, "Certificate of Participation", 34, "B")
     line(75, "is presented to", 14)
     line(92, name, fit_size(pdf, latin(name), 40, 240), "B")
@@ -99,7 +99,7 @@ def make_pdf(
         ),
         align="C",
     )
-    line(165, os.getenv("SIGNATORY", "Seminar Organizer"), 14, "B")
+    line(165, os.getenv("SIGNATORY") or "Seminar Organizer", 14, "B")
     qr = get_qr(link)
     if qr:
         pdf.image(io.BytesIO(qr), x=245, y=158, w=32)

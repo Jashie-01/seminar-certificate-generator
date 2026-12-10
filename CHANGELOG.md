@@ -7,6 +7,10 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added a participant Profile page to view and edit a participant's name, sign-in email, student/member ID, and organization.
+- Added a Profile link after Events in the participant navigation.
+- Added a compact responsive floating HTML certificate-template preview with a blurred backdrop and a single X exit, without a text header; its accessible label clarifies that it is not the issued certificate image.
+- Added tests for participant profile updates and certificate preview/download behavior.
 - Added a downloadable attendee CSV template beside the admin upload control.
 - Added visible labels to event creation and editing fields.
 - Added a reusable modal for editing events and participants.
@@ -16,7 +20,7 @@ Keep entries concise and mention relevant tests when applicable.
 - Added participant search, organization filtering, and a scrollable participant list.
 - Added participant summary cards and an individual add flow that uses the certificate pipeline.
 - Added single-use, expiring password setup links and a login-page request flow for participant accounts.
-- Added inline certificate verification results, including status icons and submission without a page reload.
+- Added inline certificate verification feedback on the participant dashboard, showing valid or invalid results without leaving the page.
 - Added a mobile hamburger menu with full-width, left-aligned participant navigation, replacing the identity line on small screens.
 - Added a shared display for flashed success and validation messages.
 
@@ -28,7 +32,10 @@ Keep entries concise and mention relevant tests when applicable.
 - Simplified the header brand to show only SertiPy.
 - Replaced the account dropdown with a directly visible logout button.
 - Set the public contact email to sertipy@gmail.com.
-- Reorganized the participant dashboard into a single-column profile, summary, and certificates layout.
+- Reorganized the participant dashboard with a wider profile panel beside the summary, above the certificates.
+- Sized the participant ID badge to its text and reduced unused space in the profile panel.
+- Moved certificate actions to the right side of each certificate card and styled the verification link as a blue button.
+- Made the Download PDF and View verification link buttons the same width.
 - Replaced the full footer on signed-in participant pages with a compact support link.
 - Replaced inline event and participant editing controls with responsive modals.
 - Kept event and participant Edit/Delete actions in a single row.
@@ -39,9 +46,11 @@ Keep entries concise and mention relevant tests when applicable.
 - Placed the Verify button beside the certificate code input.
 - Matched verification icons to the solid-color reference design.
 - Removed the border from mobile hamburger icons.
+- Sent participant Verify Code navigation to the dashboard's verification form, and linked certificate and public verification actions directly to the result section.
 
 ### Fixed
 
+- Made certificate PDF links download in the browser and replaced the PDF viewer with a floating HTML template matched to the generated landscape certificate.
 - Made the signed-in user's name and role visible in the light header.
 
 ### Removed

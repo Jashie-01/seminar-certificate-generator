@@ -16,7 +16,11 @@ document.addEventListener("click", event => {
     return;
   }
 
-  if (target instanceof HTMLDialogElement && target.classList.contains("app-modal")) {
+  if (
+    target instanceof HTMLDialogElement &&
+    target.classList.contains("app-modal") &&
+    !target.classList.contains("certificate-preview-dialog")
+  ) {
     target.close();
   }
 });
