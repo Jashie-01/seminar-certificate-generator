@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <form method="post" action="/import" enctype="multipart/form-data">{{ csrf() }}<div class="two">
-<section class="box"><h2>1. Upload attendee CSV</h2><label id="drop">Drop your CSV here, or browse<br><small>Columns: name, email, student_id, organization. Max 1 MB</small><input id="file" type="file" name="file" accept=".csv" required></label><p id="info">No file selected</p></section>
+<section class="box"><div class="upload-heading"><h2>1. Upload attendee CSV</h2><a class="btn ghost" href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv">Download CSV template</a></div><label id="drop">Drop your CSV here, or browse<br><small>Columns: name, email, student_id, organization. Max 1 MB</small><input id="file" type="file" name="file" accept=".csv" required></label><p id="info">No file selected</p></section>
 <section class="box"><h2>2. Certificate template</h2><select name="seminar_id" id="event">{% for s in seminars %}<option value="{{ s.id }}">{{ s.title }}</option>{% endfor %}</select>
 <div class="cert"><b>CERTIFICATE OF PARTICIPATION</b><strong>{participant_name}</strong><span id="live"></span></div>
 <textarea name="template" id="tpl" maxlength="300">for actively participating in {event_title}, held on {event_date}</textarea>

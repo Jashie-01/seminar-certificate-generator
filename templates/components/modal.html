@@ -1,0 +1,11 @@
+{% macro modal(id, title) %}
+<dialog class="app-modal" id="{{ id }}" aria-labelledby="{{ id }}-title">
+  <div class="app-modal-panel">
+    <div class="app-modal-header">
+      <h2 id="{{ id }}-title">{{ title }}</h2>
+      <button class="app-modal-close" type="button" data-modal-close aria-label="Close dialog">&times;</button>
+    </div>
+    <div class="app-modal-content">{{ caller() }}</div>
+  </div>
+</dialog>
+{% endmacro %}

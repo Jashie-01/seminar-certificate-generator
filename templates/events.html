@@ -1,9 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
+{% from "components/modal.html" import modal %}
 {% set admin = g.user and g.user.role=='admin' %}
-{% if admin %}<form class="box" method="post" action="/seminars"><input type="hidden" name="csrf" value="{{ session.csrf }}"><h2>New free event</h2><input name="title" aria-label="Title" placeholder="Title" required><input type="date" name="date" aria-label="Date" required><input type="number" name="hours" aria-label="Hours" value="4" min="1"><button>Save event</button></form>{% endif %}
+{% if admin %}<form class="box" method="post" action="/seminars"><input type="hidden" name="csrf" value="{{ session.csrf }}"><h2>New free event</h2>
+<label class="field-label" for="event-title">Event title</label><input id="event-title" name="title" placeholder="e.g. Python Seminar" required>
+<label class="field-label" for="event-date">Event date</label><input id="event-date" type="date" name="date" required>
+<label class="field-label" for="event-hours">Duration (hours)</label><input id="event-hours" type="number" name="hours" value="4" min="1"><button>Save event</button></form>{% endif %}
 <section class="box scroll"><h2>Events</h2><table><tr><th>Title</th><th>Date</th><th>Hours</th>{% if admin %}<th>Actions</th>{% endif %}</tr>
-{% for s in seminars %}<tr><td>{{ s.title }}</td><td>{{ s.date }}</td><td>{{ s.hours|int }}</td>{% if admin %}<td><details><summary>Edit</summary>
-<form method="post" action="/seminars/{{ s.id }}/edit"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input name="title" aria-label="Title" value="{{ s.title }}" required><input type="date" name="date" aria-label="Date" value="{{ s.date }}" required><input type="number" step="any" name="hours" aria-label="Hours" value="{{ s.hours }}"><button>Save changes</button></form></details>
-<form method="post" action="/seminars/{{ s.id }}/delete" onsubmit="return confirm('Delete this record and its certificates?')"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">Delete</button></form></td>{% endif %}</tr>{% endfor %}</table></section>
+{% for s in seminars %}<tr><td>{{ s.title }}</td><td>{{ s.date }}</td><td>{{ s.hours|int }}</td>{% if admin %}<td class="event-actions">
+<div class="event-action-buttons"><button type="button" class="modal-trigger" data-modal-open="edit-event-{{ s.id }}">Edit</button>
+<form class="event-delete-form" method="post" action="/seminars/{{ s.id }}/delete" onsubmit="return confirm('Delete this record and its certificates?')"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">Delete</button></form></div>
+{% call modal("edit-event-" ~ s.id, "Edit event") %}
+<form method="post" action="/seminars/{{ s.id }}/edit"><input type="hidden" name="csrf" value="{{ session.csrf }}">
+<label class="field-label" for="edit-title-{{ s.id }}">Event title</label><input id="edit-title-{{ s.id }}" name="title" value="{{ s.title }}" required>
+<label class="field-label" for="edit-date-{{ s.id }}">Event date</label><input id="edit-date-{{ s.id }}" type="date" name="date" value="{{ s.date }}" required>
+<label class="field-label" for="edit-hours-{{ s.id }}">Duration (hours)</label><input id="edit-hours-{{ s.id }}" type="number" step="any" name="hours" value="{{ s.hours }}"><div class="modal-actions"><button class="modal-submit">Save changes</button></div></form>
+{% endcall %}
+</td>{% endif %}</tr>{% endfor %}</table></section>
 {% endblock %}
+
+{% block scripts %}{% if g.user and g.user.role=='admin' %}<script src="/static/js/modal.js" defer></script>{% endif %}{% endblock %}

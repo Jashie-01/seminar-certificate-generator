@@ -85,6 +85,16 @@ class WebTests(unittest.TestCase):
 
     def test_admin_pages_edit_delete(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        events_page = self.client.get("/events")
+        self.assertEqual(events_page.status_code, 200)
+        for field in ("event-title", "event-date", "event-hours", "edit-title-1", "edit-date-1", "edit-hours-1"):
+            self.assertIn(f'for="{field}"'.encode(), events_page.data)
+        self.assertIn(b'data-modal-open="edit-event-1"', events_page.data)
+        self.assertIn(b'<dialog class="app-modal" id="edit-event-1"', events_page.data)
+        self.assertIn(b'action="/seminars/1/edit"', events_page.data)
+        self.assertIn(b'class="event-action-buttons"', events_page.data)
+        self.assertIn(b'/static/js/modal.js', events_page.data)
+        self.assertNotIn(b"<details>", events_page.data)
         for tab in ("events", "participants", "generator", "logs", "pipeline"):
             response = self.client.get(f"/admin/{tab}")
             self.assertEqual(response.status_code, 200)
@@ -92,11 +102,22 @@ class WebTests(unittest.TestCase):
             header = response.data.split(b"</header>", 1)[0]
             self.assertNotIn(b"<details>", header)
             self.assertIn(b'action="/logout"', header)
+            self.assertNotIn(b'class="landing-footer"', response.data)
+            self.assertNotIn(b'class="participant-footer"', response.data)
         self.assertEqual(self.client.post("/seminars/1/delete").status_code, 302)
         self.assertEqual(self.client.post("/participants/22/delete").status_code, 302)
 
+    def test_attendee_csv_template_download(self):
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        page = self.client.get("/admin/generator")
+        self.assertIn(b'href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv"', page.data)
+        template = self.client.get("/static/downloads/attendee-template.csv")
+        self.assertEqual(template.status_code, 200)
+        self.assertIn(b"name,email,student_id,organization", template.data)
+
     def test_participant_pages(self):
         self.client.post("/login", data={"email": "participant1@example.com", "password": "Test1234!"})
+        dashboard = None
         for url in ("/", "/events", "/verify"):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
@@ -104,6 +125,22 @@ class WebTests(unittest.TestCase):
             header = response.data.split(b"</header>", 1)[0]
             self.assertNotIn(b"<details>", header)
             self.assertIn(b'action="/logout"', header)
+            self.assertIn(b'class="participant-footer"', response.data)
+            self.assertNotIn(b'class="landing-footer"', response.data)
+            self.assertIn(b"Contact support", response.data)
+            if url == "/":
+                dashboard = response.data
+        profile_start = dashboard.index(b'class="profile-banner"')
+        summary_start = dashboard.index(b'class="box dashboard-summary"')
+        certificates_start = dashboard.index(b'class="box dashboard-certificates"')
+        self.assertLess(profile_start, summary_start)
+        self.assertLess(summary_start, certificates_start)
+        self.assertNotIn(b'class="avatar"', dashboard)
+        self.assertIn(b"Juan dela Cruz", dashboard)
+        self.assertIn(b"2023-0412", dashboard)
+        self.assertIn(b"Seminars attended", dashboard)
+        self.assertIn(b"Verified certificates", dashboard)
+        self.assertIn(b"Training hours", dashboard)
 
     def test_verify(self):
         self.assertIn(b"Valid.", self.client.get("/verify?code=CERT-2026-SAMPLE01").data)

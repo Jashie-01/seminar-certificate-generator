@@ -5,7 +5,7 @@
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
 <header><a class="brand" href="/"><img src="/static/logo.png" alt=""><span class="brand-name">SertiPy</span></a>
 {% if g.user %}<div class="user-actions"><span class="user-identity">{{ g.user.name }} · {{ g.user.role|title }}</span><form method="post" action="/logout">{{ csrf() }}<button type="submit">Log out</button></form></div>{% elif view == 'landing' %}
-<nav id="landing-nav" class="landing-nav" aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#about">About</a><a href="/verify">Verify</a><a href="#contact">Contact</a></nav>
+<nav id="landing-nav" class="landing-nav" aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#about">About</a><a href="#contact">Contact</a><a href="/verify">Verify</a></nav>
 <div class="links landing-actions"><button type="button" class="landing-menu-toggle" id="landing-menu-toggle" aria-label="Toggle navigation" aria-controls="landing-nav" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg></button><a class="btn login-link" href="/login">Log in</a><a class="btn signup-link" href="/register"><span class="signup-long">Create account</span><span class="signup-short">Sign up</span></a></div>
 {% else %}<nav class="landing-nav public-nav" aria-label="Main navigation"><a href="/">Home</a><a href="/verify">Verify a certificate</a></nav>
 <div class="links landing-actions"><a class="btn login-link" href="/login">Log in</a><a class="btn signup-link" href="/register"><span class="signup-long">Create account</span><span class="signup-short">Sign up</span></a></div>{% endif %}</header>
@@ -13,7 +13,9 @@
 {% for url,label in links %}<a href="{{ url }}" {% if url==request.path %}class="on"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}
 {% block hero %}{% endblock %}
 <main>{% block content %}{% endblock %}</main>
-{% block footer %}{% if adm %}<footer>SertiPy · Free seminar certificates</footer>{% elif view not in ('login', 'register') %}
+{% block footer %}{% if adm %}<footer>SertiPy · Free seminar certificates</footer>{% elif g.user %}
+<footer class="participant-footer"><a href="mailto:{{ config.CONTACT_EMAIL }}">Contact support</a></footer>
+{% elif view not in ('login', 'register') %}
 <footer class="landing-footer">
   <div class="landing-section-inner">
     <div class="footer-grid">

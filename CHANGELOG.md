@@ -7,6 +7,10 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added a downloadable attendee CSV template beside the admin upload control.
+- Added visible labels to event creation and editing fields.
+
+
 ### Changed
 
 - Reworked the public landing page to match the mockup and removed the requested hero and About-section badges and extra stats.
@@ -16,6 +20,10 @@ Keep entries concise and mention relevant tests when applicable.
 - Replaced the account dropdown with a directly visible logout button.
 - Set the public contact email to sertipy@gmail.com.
 - Self-hosted Inter for the UI and generated certificates, with its SIL Open Font License included alongside the font files.
+- Reorganized the participant dashboard into a single-column profile, summary, and certificates layout.
+- Replaced the full footer on signed-in participant pages with a compact support link.
+- Replaced inline event editing dropdowns with a reusable, responsive modal.
+- Kept event Edit and Delete actions in a single row.
 
 ### Fixed
 
