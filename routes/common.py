@@ -2,7 +2,7 @@
 
 from datetime import date
 from functools import wraps
-from flask import abort, g, jsonify, render_template, request
+from flask import abort, current_app, g, jsonify, render_template, request
 
 CERTS = """SELECT c.code,u.name,u.id user_id,u.email,c.id cert_id,s.title,s.date,s.hours,s.template FROM certificates c
  JOIN users u ON u.id=c.user_id JOIN seminars s ON s.id=c.seminar_id"""
@@ -38,10 +38,20 @@ def q(sql, *args):
     return g.db.execute(sql, args).fetchall()
 
 
+def absolute_url(path):
+    base_url = current_app.config.get("PUBLIC_BASE_URL")
+    if not base_url:
+        if not (current_app.testing or current_app.debug):
+            raise RuntimeError("Set PUBLIC_BASE_URL to send password setup links.")
+        base_url = request.host_url.rstrip("/")
+    return f"{base_url}{path}"
+
+
 PAGES = {
     "landing": "landing",
     "login": "auth",
     "register": "auth",
+    "password_setup": "password_setup",
     "dashboard": "participant/dashboard",
     "events": "events",
     "participants": "admin/participants",
