@@ -2,6 +2,7 @@
 {% extends "base.html" %}
 
 {% block hero %}
+  {% if not verify_only|default(false) %}
   <section class="landing-hero">
     <div class="landing-hero-content">
       <h1>Your seminar certificates,<br><span>all in one place</span></h1>
@@ -12,10 +13,12 @@
       </div>
     </div>
   </section>
+  {% endif %}
 {% endblock %}
 
 {% block content %}
 
+  {% if not verify_only|default(false) %}
   <!-- HOW IT WORKS -->
   <section class="landing-section workflow-section" id="how-it-works">
     <div class="landing-section-inner">
@@ -99,6 +102,7 @@
       </div>
     </div>
   </section>
+  {% endif %}
 
   <!-- VERIFY A CERTIFICATE -->
   <section class="landing-section verify-section" id="verify">
@@ -109,7 +113,7 @@
         <p>Enter the unique certificate code to check its validity.</p>
       </div>
 
-      <form class="box verification-form" action="/verify#verify" method="GET">
+      <form class="box verification-form" action="/verify" method="GET" data-anchor="verify">
         <label for="certificate-code">Certificate code</label>
         <div class="verification-controls">
           <input
@@ -149,6 +153,7 @@
     </div>
   </section>
 
+  {% if not verify_only|default(false) %}
   <!-- CONTACT US -->
   <section class="contact-section" id="contact">
     <div class="landing-section-inner">
@@ -163,6 +168,7 @@
       </div>
     </div>
   </section>
+  {% endif %}
 
 {% endblock %}
 

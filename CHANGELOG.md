@@ -36,6 +36,8 @@ Keep entries concise and mention relevant tests when applicable.
 - Replace the participant identity line with a mobile hamburger menu for participant navigation.
 - Remove the border from mobile hamburger icons.
 - Style the participant mobile menu as a full-width, left-aligned dropdown.
+- Keep authenticated participants on their dashboard when verifying certificates; send logged-out visitors to public verification.
+- Preserve the dashboard scroll position when an authenticated participant submits a certificate code.
 
 ### Fixed
 

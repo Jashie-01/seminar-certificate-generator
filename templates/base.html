@@ -3,7 +3,7 @@
 {% set participant_links = [
   ('/', 'Dashboard'),
   ('/#certs', 'My Certificates'),
-  ('/verify', 'Verify Code'),
+  ('/#verify-code', 'Verify Code'),
   ('/events', 'Events')
 ] %}
 <!doctype html>
@@ -20,7 +20,7 @@
     {% block page_styles %}{% endblock %}
   </head>
 
-  <body class="{{ 'admin' if adm else 'landing-page' }}" data-view="{{ view }}">
+  <body class="{{ 'admin' if adm else 'landing-page' }}{% if verify_only|default(false) %} verify-only{% endif %}" data-view="{{ view }}">
     {% macro csrf() %}
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     {% endmacro %}

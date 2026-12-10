@@ -16,12 +16,14 @@ if (menuToggle && landingNav) {
   });
 }
 
-const verificationForm = document.querySelector(".verify-section form");
+const verificationForm = document.querySelector("form.verification-form");
 
 if (verificationForm) {
   verificationForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
     const code = verificationForm.elements.namedItem("code").value.trim();
     const url = new URL(verificationForm.action, window.location.href);
     url.hash = "";
@@ -51,7 +53,12 @@ if (verificationForm) {
         verificationForm.insertAdjacentElement("afterend", result);
       }
 
-      history.replaceState(null, "", `${url.pathname}?${url.searchParams}#verify`);
+      const resultUrl = new URL(response.url);
+      history.replaceState(
+        null,
+        "",
+        `${resultUrl.pathname}${resultUrl.search}#${verificationForm.dataset.anchor}`
+      );
       verificationForm.elements.namedItem("code").value = code.toUpperCase();
     } catch (error) {
       console.error("Certificate verification failed:", error);
@@ -76,6 +83,7 @@ if (verificationForm) {
       }
     } finally {
       submitButton.disabled = false;
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
     }
   });
 }
