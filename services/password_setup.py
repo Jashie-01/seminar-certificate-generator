@@ -35,6 +35,7 @@ def issue_password_setup_token(con, user_id):
         "INSERT INTO password_setup_tokens(token_hash,user_id,expires_at) VALUES(?,?,?)",
         (token_hash, user_id, int(time.time()) + TOKEN_LIFETIME),
     )
+    con.commit()
     return token
 
 

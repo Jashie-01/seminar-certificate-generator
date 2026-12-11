@@ -24,6 +24,8 @@ def group_pipeline_runs(rows):
     legacy_runs, precise_runs, legacy_stages = [], {}, []
     for row in rows:
         stage = dict(row)
+        if stage["stage"] == "Seed":
+            continue
         run_at = stage["ran_at"] or ""
         if "." in run_at:
             if legacy_stages:

@@ -10,7 +10,7 @@
       <small>{{ certs|length }} issued</small>
     </div>
     {% for c in certs %}
-    <article class="certificate-item">
+    <article class="certificate-item" data-count="{% if c.signatory2_name %}2{% elif c.signatory1_name %}1{% else %}0{% endif %}">
       <button class="certificate-preview-trigger" type="button"
               data-modal-open="certificate-preview-{{ loop.index }}"
               aria-label="Preview certificate for {{ c.title }}">
@@ -20,6 +20,14 @@
         <h3>{{ c.title }}</h3>
         <small>Issued {{ c.date }} · {{ c.hours|int }} hours</small>
         <p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
+        {% if c.signatory1_name %}
+        <p class="certificate-signatories">
+          <span>{{ c.signatory1_name }} — {{ c.signatory1_title }}</span>
+          {% if c.signatory2_name %}
+          <span>{{ c.signatory2_name }} — {{ c.signatory2_title }}</span>
+          {% endif %}
+        </p>
+        {% endif %}
       </div>
       <div class="certificate-actions">
         <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="{{ c.download_filename }}">Download PDF</a>

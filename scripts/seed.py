@@ -52,10 +52,6 @@ def seed(con, admin_password=None, participant_password=None):
                 "Connection timed out" if failed else "",
             ),
         )
-        con.execute(
-            "INSERT INTO pipeline_runs(stage,records_in,records_out,errors,seconds,status) "
-            "VALUES('Seed',1,1,'',0,'done')"
-        )
     con.commit()
 
 

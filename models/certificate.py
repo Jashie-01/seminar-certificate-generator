@@ -16,13 +16,15 @@ class Certificate:
     @classmethod
     def issue(cls, participant, seminar_id, used_codes=None):
         seen_codes = used_codes if used_codes is not None else set()
+        generated_codes = set(seen_codes)
         attempts = 0
         while attempts < cls.MAX_CODE_ATTEMPTS:
             attempts += 1
             code = f"CERT-{date.today().year}-{secrets.token_hex(3).upper()}"
-            if code in seen_codes:
+            if code in generated_codes:
                 continue
             seen_codes.add(code)
+            generated_codes.add(code)
             break
         else:
             raise ValueError("Could not generate a unique certificate code.")
