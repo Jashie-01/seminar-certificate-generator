@@ -176,6 +176,8 @@ body{background:var(--base);min-height:100vh;display:flex;flex-direction:column}
 main{width:100%;flex:1}
 header,nav,footer{background:var(--second);color:#fff;border-color:#2b3a6b}
 .brand,nav a,.links a{color:#fff}nav a.on{color:#fff;border-color:var(--a)}
+body.admin footer a{color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+body.admin footer a:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:2px}
 .links{display:flex;gap:1rem;align-items:center}
 .user-actions{display:flex;align-items:center;gap:.75rem}
 .user-actions form{margin:0}

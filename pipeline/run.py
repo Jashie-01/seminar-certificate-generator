@@ -4,7 +4,14 @@ import csv, io
 import time
 from datetime import datetime, timezone
 from db import connect
-from pipeline.stages import Acquire, Validate, Clean, Process, Store, PipelineError
+from pipeline.stages import (
+    Acquire,
+    Validate,
+    Clean,
+    Process,
+    Store,
+    Serve,
+)
 
 
 def _records_in(stage, data):
@@ -18,12 +25,22 @@ def _records_in(stage, data):
 def run_pipeline(con, text, seminar_id):
     data, log = text, []
     run_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
-    for stage in (Acquire(), Validate(), Clean(), Process(), Store(con, seminar_id)):
+    existing_codes = {
+        row["code"] for row in con.execute("SELECT code FROM certificates")
+    }
+    for stage in (
+        Acquire(),
+        Validate(),
+        Clean(),
+        Process(seminar_id, existing_codes),
+        Store(con, seminar_id),
+        Serve(con, seminar_id),
+    ):
         name, start = type(stage).__name__, time.perf_counter()
         count_in = _records_in(stage, data)
         try:
             data = stage.run(data)
-        except PipelineError as exc:
+        except Exception as exc:
             _save(con, name, count_in, 0, str(exc), start, "failed", run_at)
             raise
         else:

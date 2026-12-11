@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SertiPy Architecture</title>
+  <style>
+    @font-face{font-family:Inter;src:url("../static/fonts/Inter-Regular.ttf") format("truetype");font-weight:400}
+    @font-face{font-family:Inter;src:url("../static/fonts/Inter-Bold.ttf") format("truetype");font-weight:700}
+    :root{font:16px/1.5 Inter,Arial,sans-serif;color:#0f172a;background:#f5f7fb}
+    *{box-sizing:border-box}
+    body{max-width:1100px;margin:0 auto;padding:2rem 1rem}
+    h1,h2,h3{line-height:1.2}
+    .flow,.details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+    article{padding:1rem;border:1px solid #dbe4f0;border-radius:.75rem;background:white}
+    .tag{color:#2356ff;font-size:.75rem;font-weight:bold;text-transform:uppercase}
+    p,li{color:#475569}
+    @media(max-width:700px){.flow,.details{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>SertiPy system architecture</h1>
+    <p>Organizers import participant CSV files; participants access issued certificates, and the public can verify certificate codes.</p>
+    <section aria-labelledby="flow-heading">
+      <h2 id="flow-heading">Request and data flow</h2>
+      <div class="flow">
+        <article><span class="tag">Presentation</span><h3>Browser</h3><p>Plain HTML templates, responsive CSS, and small JavaScript interactions.</p></article>
+        <article><span class="tag">Application</span><h3>Flask</h3><p>Authentication, admin and participant routes, public verification, and seminar JSON API.</p></article>
+        <article><span class="tag">Pipeline</span><h3>Six ordered stages</h3><p>Acquire → Validate → Clean → Process → Store → Serve.</p></article>
+        <article><span class="tag">Domain</span><h3>Python models</h3><p>Participant and Certificate objects normalize data and represent issued codes.</p></article>
+        <article><span class="tag">Persistence</span><h3>SQLite</h3><p>Accounts, seminars, certificates, delivery logs, password setup tokens, and pipeline runs.</p></article>
+        <article><span class="tag">Integrations</span><h3>HTTP APIs</h3><p>Brevo sends email; goQR returns QR images. Automated tests mock network calls.</p></article>
+      </div>
+    </section>
+    <section aria-labelledby="boundaries-heading">
+      <h2 id="boundaries-heading">Deployment boundaries</h2>
+      <ul>
+        <li>Render free-tier storage is ephemeral; a restart or redeploy can remove SQLite data.</li>
+        <li>Sample accounts and records are loaded by <code>python -m scripts.seed</code>.</li>
+        <li>Seminars are free, and the system has no payment flow.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

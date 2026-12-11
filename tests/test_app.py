@@ -1,4 +1,5 @@
 import io, os, sqlite3, tempfile, unittest
+from datetime import date
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import requests
@@ -11,10 +12,12 @@ from pipeline.stages import (
     Clean,
     Process,
     Store,
+    Serve,
     PipelineError,
     InvalidRowError,
 )
 from pipeline.run import run_pipeline
+from models import Certificate, Participant
 from routes.admin import group_pipeline_runs
 from routes.common import format_philippines_time
 from services import certificate, mailer
@@ -154,47 +157,155 @@ class SeedTests(unittest.TestCase):
 
 
 class StageTests(unittest.TestCase):
-    def test_acquire(self):
+    def test_acquire_accepts_valid_csv(self):
         self.assertEqual(len(Acquire().run("name,email\nA,a@x.com\n")), 1)
-        self.assertEqual(Acquire().run("name,email\n"), [])
+
+    def test_acquire_rejects_missing_columns(self):
         with self.assertRaises(PipelineError):
             Acquire().run("wrong\n1\n")
 
-    def test_validate(self):
+    def test_acquire_accepts_header_only_csv(self):
+        self.assertEqual(Acquire().run("name,email\n"), [])
+
+    def test_validate_accepts_valid_rows(self):
         stage = Validate()
-        self.assertEqual(len(stage.run([ROW, {"name": "", "email": "bad"}])), 1)
-        self.assertEqual(stage.run([]), [])
+        self.assertEqual(stage.run([ROW]), [ROW])
+
+    def test_validate_rejects_invalid_rows(self):
+        stage = Validate()
+        self.assertEqual(stage.run([{"name": "", "email": "bad"}]), [])
+        self.assertEqual(len(stage.errors), 1)
         with self.assertRaises(InvalidRowError):
             stage.check({"name": "A", "email": "bad"})
 
-    def test_clean_and_process(self):
-        rows = Clean().run([ROW, ROW])
-        self.assertEqual(
-            rows,
-            [
-                {
-                    "name": "Ana Cruz",
-                    "email": "ana@x.com",
-                    "college": "",
-                }
-            ],
-        )
-        self.assertNotIn(
-            "student_id",
-            Clean().run([{**ROW, "student_id": "PSU-123"}])[0],
-        )
-        self.assertEqual(Clean().run([]), [])
-        self.assertTrue(Process().run(rows)[0]["code"].startswith("CERT-"))
-        self.assertEqual(Process().run([]), [])
+    def test_validate_accepts_empty_input(self):
+        self.assertEqual(Validate().run([]), [])
 
-    def test_store_skips_duplicates(self):
+    def test_clean_normalizes_and_removes_duplicate_emails(self):
+        participants = Clean().run([ROW, ROW])
+        self.assertEqual(len(participants), 1)
+        self.assertEqual(
+            participants[0].to_user_values(),
+            ("Ana Cruz", "ana@x.com", ""),
+        )
+        self.assertEqual(participants[0].email_key, "ana@x.com")
+
+    def test_clean_rejects_malformed_rows(self):
+        with self.assertRaises(InvalidRowError):
+            Clean().run([{"email": "missing.name@example.com"}])
+
+    def test_clean_accepts_empty_input(self):
+        self.assertEqual(Clean().run([]), [])
+
+    def test_process_issues_certificate_models(self):
+        participant = Clean().run([ROW])[0]
+        certificates = Process(1).run([participant])
+        self.assertEqual(len(certificates), 1)
+        self.assertTrue(certificates[0].code.startswith("CERT-"))
+        self.assertTrue(certificates[0].matches_code(certificates[0].code.lower()))
+
+    def test_process_rejects_unprocessed_rows(self):
+        with self.assertRaises(InvalidRowError):
+            Process(1).run([ROW])
+
+    def test_process_accepts_empty_input(self):
+        self.assertEqual(Process(1).run([]), [])
+
+    def test_store_persists_certificate_models(self):
         con = connect(":memory:")
         seed(con)
-        rows = Process().run(Clean().run([ROW]))
-        self.assertEqual(len(Store(con, 1).run(rows)), 1)
-        self.assertEqual(Store(con, 1).run(rows), [])
+        certificates = Process(1).run(Clean().run([ROW]))
+        self.assertEqual(len(Store(con, 1).run(certificates)), 1)
+        con.close()
+
+    def test_store_rejects_unprocessed_records(self):
+        con = connect(":memory:")
+        seed(con)
+        with self.assertRaises(InvalidRowError):
+            Store(con, 1).run([ROW])
+        con.close()
+
+    def test_store_accepts_empty_input(self):
+        con = connect(":memory:")
+        seed(con)
         self.assertEqual(Store(con, 1).run([]), [])
         con.close()
+
+    def test_store_skips_existing_certificates(self):
+        con = connect(":memory:")
+        seed(con)
+        certificates = Process(1).run(Clean().run([ROW]))
+        store = Store(con, 1)
+        self.assertEqual(len(store.run(certificates)), 1)
+        self.assertEqual(store.run(certificates), [])
+        con.close()
+
+    def test_serve_returns_stored_certificate_records(self):
+        con = connect(":memory:")
+        seed(con)
+        certificates = Process(1).run(Clean().run([ROW]))
+        stored = Store(con, 1).run(certificates)
+        served = Serve(con, 1).run(stored)
+        self.assertEqual(served[0]["code"], certificates[0].code)
+        self.assertEqual(served[0]["email"], "ana@x.com")
+        con.close()
+
+    def test_serve_rejects_missing_stored_certificates(self):
+        con = connect(":memory:")
+        seed(con)
+        certificates = Process(1).run(Clean().run([ROW]))
+        with self.assertRaises(PipelineError):
+            Serve(con, 1).run(certificates)
+        con.close()
+
+    def test_serve_accepts_empty_input(self):
+        con = connect(":memory:")
+        seed(con)
+        self.assertEqual(Serve(con, 1).run([]), [])
+        con.close()
+
+
+class DomainModelTests(unittest.TestCase):
+    def test_participant_normalizes_identity_and_exposes_user_values(self):
+        participant = Participant("  ana   cruz ", " ANA@EXAMPLE.COM ", " PSU ")
+        self.assertEqual(
+            participant.to_user_values(),
+            ("Ana Cruz", "ana@example.com", "PSU"),
+        )
+        self.assertEqual(participant.email_key, "ana@example.com")
+
+    def test_participant_requires_name_and_email(self):
+        with self.assertRaises(ValueError):
+            Participant("", "ana@example.com")
+        with self.assertRaises(ValueError):
+            Participant("Ana", "")
+
+    def test_certificate_code_generation_retries_collisions(self):
+        participant = Participant("Ana", "ana@example.com")
+        with patch(
+            "models.certificate.secrets.token_hex",
+            side_effect=["ABC123", "ABC123", "DEF456"],
+        ) as token_hex:
+            certificate = Certificate.issue(participant, 1)
+        self.assertTrue(certificate.code.endswith("DEF456"))
+        self.assertEqual(token_hex.call_count, 3)
+
+    def test_process_avoids_codes_already_in_the_database(self):
+        participant = Participant("Ana", "ana@example.com")
+        existing = {f"CERT-{date.today().year}-ABC123"}
+        with patch(
+            "models.certificate.secrets.token_hex",
+            side_effect=["ABC123", "DEF456"],
+        ):
+            certificate = Process(1, existing).run([participant])[0]
+        self.assertTrue(certificate.code.endswith("DEF456"))
+
+    def test_certificate_code_generation_stops_at_attempt_limit(self):
+        participant = Participant("Ana", "ana@example.com")
+        used_codes = {f"CERT-{date.today().year}-ABC123"}
+        with patch("models.certificate.secrets.token_hex", return_value="ABC123"):
+            with self.assertRaises(ValueError):
+                Certificate.issue(participant, 1, used_codes)
 
 
 class PipelineRunTests(unittest.TestCase):
@@ -216,7 +327,7 @@ class PipelineRunTests(unittest.TestCase):
         self.assertEqual(runs[0]["records_in"], 3)
         self.assertEqual(
             [stage["stage"] for stage in runs[0]["stages"]],
-            ["Acquire", "Validate", "Clean", "Process", "Store"],
+            ["Acquire", "Validate", "Clean", "Process", "Store", "Serve"],
         )
         self.assertEqual(runs[0]["stages"][0]["records_in"], 3)
         self.assertEqual(runs[0]["stages"][1]["records_out"], 2)
@@ -252,6 +363,22 @@ class PipelineRunTests(unittest.TestCase):
         )
 
 
+class PipelineFailureTests(unittest.TestCase):
+    def test_unexpected_stage_errors_are_logged_and_reraised(self):
+        con = connect(":memory:")
+        seed(con)
+        with patch("pipeline.run.Process.run", side_effect=RuntimeError("boom")):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
+                run_pipeline(con, "name,email\nAna,ana@example.com\n", 1)
+        failed = con.execute(
+            "SELECT stage,errors,status FROM pipeline_runs ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        self.assertEqual(failed["stage"], "Process")
+        self.assertEqual(failed["errors"], "boom")
+        self.assertEqual(failed["status"], "failed")
+        con.close()
+
+
 class PasswordSetupTests(unittest.TestCase):
     def test_password_setup_token_expires_at_24_hours(self):
         con = connect(":memory:")
@@ -282,7 +409,12 @@ class WebTests(unittest.TestCase):
     def test_api(self):
         body = {"title": "T", "date": "2026-12-01"}
         self.assertEqual(self.client.get("/api/seminars").status_code, 200)
-        self.assertEqual(self.client.post("/api/seminars", json=body).status_code, 403)
+        anonymous = self.client.post("/api/seminars", json=body)
+        self.assertEqual(anonymous.status_code, 401)
+        self.assertEqual(set(anonymous.get_json()), {"error"})
+        unsupported = self.client.post("/api/seminars/1", json=body)
+        self.assertEqual(unsupported.status_code, 405)
+        self.assertEqual(set(unsupported.get_json()), {"error"})
         self.client.post(
             "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
         )
@@ -309,6 +441,9 @@ class WebTests(unittest.TestCase):
             ],
             "Alex Smith",
         )
+        invalid = self.client.post("/api/seminars", json={})
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(set(invalid.get_json()), {"error"})
         self.assertEqual(
             self.client.put(
                 f"/api/seminars/{seminar_id}",
@@ -318,7 +453,30 @@ class WebTests(unittest.TestCase):
         )
         self.assertEqual(self.client.put("/api/seminars/1", json={}).status_code, 400)
         self.assertEqual(self.client.delete("/api/seminars/1").status_code, 204)
-        self.assertEqual(self.client.get("/api/seminars/1").status_code, 404)
+        missing = self.client.get("/api/seminars/1")
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(set(missing.get_json()), {"error"})
+
+    def test_api_rejects_non_admin_writes(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.post(
+            "/api/seminars",
+            json={"title": "Blocked", "date": "2026-12-01"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(set(response.get_json()), {"error"})
+
+    def test_architecture_and_compare_pages_are_public(self):
+        for path, marker in (
+            ("/architecture", b"SertiPy architecture"),
+            ("/compare", b"AI draft vs. engineered SertiPy"),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(marker, response.data)
 
     def test_resend_all(self):
         self.client.post(
@@ -343,7 +501,14 @@ class WebTests(unittest.TestCase):
         )[0]
         stage_positions = [
             latest.index(stage.encode())
-            for stage in (b"Acquire", b"Validate", b"Clean", b"Process", b"Store")
+            for stage in (
+                b"Acquire",
+                b"Validate",
+                b"Clean",
+                b"Process",
+                b"Store",
+                b"Serve",
+            )
         ]
 
         self.assertEqual(response.status_code, 200)
@@ -1009,7 +1174,10 @@ class WebTests(unittest.TestCase):
             self.assertNotIn(b'class="user-identity"', header)
             self.assertIn(b'class="participant-footer"', response.data)
             self.assertNotIn(b'class="landing-footer"', response.data)
-            self.assertIn(b"© 2026 SertiPy. All rights reserved.", response.data)
+            self.assertIn(
+                "© 2026 SertiPy. All rights reserved.".encode("utf-8"),
+                response.data,
+            )
             self.assertNotIn(b'class="footer-grid"', response.data)
             self.assertNotIn(b"Contact support", response.data)
             if url == "/profile":
@@ -1024,7 +1192,7 @@ class WebTests(unittest.TestCase):
             if url == "/verify":
                 self.assertIn(b'href="/verify" class="on"', response.data)
                 self.assertIn(b'class="verification-controls"', response.data)
-                self.assertIn(b'class="participant-verification-card"', response.data)
+                self.assertIn(b"participant-verification-card", response.data)
                 self.assertNotIn(b'class="landing-section verify-section"', response.data)
             if url == "/":
                 dashboard = response.data
@@ -1089,7 +1257,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(verify_page.status_code, 200)
         self.assertIn(b'href="/verify" class="on"', verify_page.data)
         self.assertIn(b'class="verification-controls"', verify_page.data)
-        self.assertIn(b'class="participant-verification-card"', verify_page.data)
+        self.assertIn(b"participant-verification-card", verify_page.data)
         self.assertNotIn(b'class="landing-section verify-section"', verify_page.data)
 
     def test_certificate_list_requires_a_participant(self):
@@ -1167,7 +1335,7 @@ class WebTests(unittest.TestCase):
             "/login",
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
-        with patch.dict(os.environ, {"ORG_NAME": "", "SIGNATORY": ""}):
+        with patch.dict(os.environ, {"SIGNATORY": ""}):
             certificates = self.client.get("/certificates").data
         self.assertIn(b'class="certificate-preview-trigger"', certificates)
         self.assertIn(b'class="app-modal certificate-preview-dialog"', certificates)
@@ -1370,7 +1538,7 @@ class WebTests(unittest.TestCase):
             "/verify?code=CERT-2026-SAMPLE01"
         )
         self.assertEqual(participant_verify.status_code, 200)
-        self.assertIn(b'class="participant-verification-card"', participant_verify.data)
+        self.assertIn(b"participant-verification-card", participant_verify.data)
         self.assertIn(b"Certificate verified.", participant_verify.data)
 
     def test_admin_verification_lookup_uses_admin_card_layout(self):

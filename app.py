@@ -5,7 +5,7 @@ from flask import Flask, abort, g, request, session
 from dotenv import load_dotenv
 from db import connect
 from scripts.seed import seed
-from routes import admin, api, auth, participant
+from routes import admin, api, auth, info, participant
 from routes.common import format_philippines_time
 
 load_dotenv()
@@ -72,7 +72,7 @@ def create_app(db_path="sertipy.db", testing=False):
         if "db" in g:
             g.db.close()
 
-    for module in (auth, participant, admin, api):
+    for module in (auth, participant, admin, api, info):
         module.init(app)
     return app
 

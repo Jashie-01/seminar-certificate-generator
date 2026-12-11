@@ -97,6 +97,8 @@ PAGES = {
     "pipeline": "admin/pipeline",
     "generator": "admin/generator",
     "logs": "admin/logs",
+    "architecture": "architecture",
+    "compare": "compare",
 }
 
 

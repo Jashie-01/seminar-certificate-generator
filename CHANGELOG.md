@@ -7,6 +7,15 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added Participant and Certificate domain models, six logged pipeline stages, and public Architecture and Compare pages.
+- Added API authentication status handling and focused model, stage, API, and pipeline error tests.
+- Added a Render Blueprint and expanded README coverage for architecture, APIs, configuration, sample data, testing, and course topics.
+- Added the team-provided Render URL and a clearly marked suggested contribution split for the three members.
+- Added five supplied screenshot comparisons to the Compare page for key admin, public, and participant screens.
+- Removed the personal branch name from comparison labels and documentation.
+- Kept the Architecture and Compare page headings in normal document flow as standard cards instead of sticky headers.
+- Moved Architecture and Compare links from public headers to the public footer.
+- Removed the admin footer tagline and increased footer link contrast and visibility.
 - Added admin profile editing and participant password change controls.
 - Added dedicated participant certificate and Verify Code pages, with recent certificate links on the dashboard.
 - Added separate Render seed passwords for sample admin and participant accounts, and documented free-tier data persistence limits.
@@ -95,6 +104,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Fixed
 
+- Fixed UTF-8 bytes handling and made participant verification-card tests class-order independent.
 - Made certificate PDF links download in the browser with a sanitized seminar-based filename.
 - Made the signed-in user's name and role visible in the light header.
 

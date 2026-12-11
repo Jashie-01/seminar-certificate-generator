@@ -11,7 +11,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SertiPy</title>
+    <title>{% block title %}SertiPy{% endblock %}</title>
     <link rel="icon" type="image/png" href="/static/logo.png">
     <link rel="stylesheet" href="/static/style.css">
     {% if not adm %}
@@ -160,7 +160,11 @@
 
     {% block footer %}
     {% if adm %}
-    <footer>SertiPy · Free seminar certificates</footer>
+    <footer>
+      SertiPy ·
+      <a href="/architecture">Architecture</a> ·
+      <a href="/compare">Compare</a>
+    </footer>
 
     {% elif g.user %}
     <footer class="participant-footer">© 2026 SertiPy. All rights reserved.</footer>
@@ -182,6 +186,8 @@
             <a href="{{ '#how-it-works' if view == 'landing' else '/#how-it-works' }}">How it works</a>
             <a href="{{ '#about' if view == 'landing' else '/#about' }}">About SertiPy</a>
             <a href="/verify">Verify a certificate</a>
+            <a href="/architecture">Architecture</a>
+            <a href="/compare">Compare</a>
           </div>
 
           <div class="footer-links">

@@ -1,0 +1,22 @@
+SertiPy test validation
+Date: 2026-12-11
+
+Required command:
+python -m unittest discover -s tests -v
+
+Status: NOT RUN in this session. A prior Python command in this sandbox failed
+because the executable could not be accessed. No passing or failing test count
+is available; do not treat this report as a successful test run.
+
+Static checks completed:
+- Pylance syntax checks passed for the changed Python test, route, model, and
+  pipeline files.
+- git diff --check passed.
+
+Comparison branch:
+- The ai-slop branch contains 11 test methods by source inspection.
+- Its test suite has not been executed.
+
+Before submission, run the required unittest command on the engineered version and ai-slop,
+replace this status with the actual results, and capture screenshots of both
+versions at matching viewport sizes.
