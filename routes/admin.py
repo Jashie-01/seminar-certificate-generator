@@ -1,8 +1,9 @@
 """Admin routes."""
 
-import csv, io, os, sqlite3
+import csv, io, os, re, sqlite3
 from datetime import date
 from flask import Response, abort, flash, g, jsonify, redirect, request, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 from pipeline.run import run_pipeline
 from pipeline.stages import PipelineError
 from services.certificate import make_pdf, signatories_from_record
@@ -61,6 +62,59 @@ def group_pipeline_runs(rows):
 
 
 def init(app):
+    @app.route("/admin/profile", methods=["GET", "POST"])
+    @admin_only
+    def admin_profile():
+        if request.method == "POST":
+            name = request.form.get("name", "").strip()
+            email = request.form.get("email", "").strip().lower()
+            college = request.form.get("college", "").strip()
+            if (
+                not name
+                or len(name) > 120
+                or len(email) > 254
+                or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+                or len(college) > 160
+            ):
+                flash("Enter a name and valid email. Keep your details within the field limits.")
+                return redirect("/admin/profile")
+            try:
+                g.db.execute(
+                    "UPDATE users SET name=?,email=?,college=? WHERE id=?",
+                    (name, email, college, g.user["id"]),
+                )
+                g.db.commit()
+            except sqlite3.IntegrityError:
+                g.db.rollback()
+                flash("That email is already in use by another account.")
+                return redirect("/admin/profile")
+            flash("Your profile has been updated.")
+            return redirect("/admin/profile")
+        return page("admin_profile")
+
+    @app.post("/admin/profile/password")
+    @admin_only
+    def admin_change_password():
+        current_password = request.form.get("current_password", "")
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        if not check_password_hash(g.user["password"], current_password):
+            flash("Your current password is incorrect.")
+            return redirect("/admin/profile")
+        if not 8 <= len(password) <= 128:
+            flash("Choose a password between 8 and 128 characters.")
+            return redirect("/admin/profile")
+        if password != confirm_password:
+            flash("The new passwords do not match.")
+            return redirect("/admin/profile")
+        g.db.execute(
+            "UPDATE users SET password=? WHERE id=?",
+            (generate_password_hash(password), g.user["id"]),
+        )
+        g.db.commit()
+        flash("Your password has been changed.")
+        return redirect("/admin/profile")
+
     @app.route("/admin/<tab>")
     @admin_only
     def admin(tab):
@@ -210,18 +264,23 @@ def init(app):
             flash(str(exc))
         return redirect("/admin/events")
 
+    def import_response(success=False):
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return jsonify(redirect="/admin/generator", success=success)
+        return redirect("/admin/generator")
+
     @app.post("/import")
     @admin_only
     def import_csv():
         sid, file = request.form.get("seminar_id"), request.files.get("file")
         if not file or not q("SELECT 1 FROM seminars WHERE id=?", sid):
             flash("Choose an event and a CSV file.")
-            return redirect("/admin/generator")
+            return import_response()
         try:
             signatory_fields, _ = parse_signatories(request.form)
         except ValueError as exc:
             flash(str(exc))
-            return redirect("/admin/generator")
+            return import_response()
         template = request.form.get("template", "").strip()
         if template:
             g.db.execute(
@@ -232,6 +291,7 @@ def init(app):
             signatory2_name=?,signatory2_title=? WHERE id=?""",
             (*signatory_fields, sid),
         )
+        success = False
         try:
             log = run_pipeline(g.db, file.read().decode("utf-8-sig"), int(sid))
             new = q(
@@ -242,9 +302,10 @@ def init(app):
             for cert in new:
                 deliver(g.db, cert["id"], "sandbox" in request.form, request.host_url)
             flash(f"{log[-1][2]} certificates created. " + "; ".join(log[1][3]))
+            success = True
         except (PipelineError, UnicodeDecodeError) as exc:
             flash(f"Import failed: {exc}")
-        return redirect("/admin/generator")
+        return import_response(success)
 
     @app.post("/participants/add")
     @admin_only

@@ -164,9 +164,16 @@
   max-width: 28rem;
 }
 
+.landing-page .participant-profile-stack {
+  display: grid;
+  max-width: 46rem;
+  gap: 1rem;
+  margin: 0 auto;
+}
+
 .landing-page .participant-profile {
   max-width: 46rem;
-  margin: 0 auto;
+  margin: 0;
   padding: clamp(1.25rem, 3vw, 2rem);
 }
 
@@ -258,6 +265,26 @@
   border-top: 1px solid var(--landing-border);
 }
 
+.landing-page .profile-security {
+  min-width: 0;
+}
+
+.landing-page .profile-security h2 {
+  margin: 0;
+  color: var(--landing-ink);
+}
+
+.landing-page .profile-security p {
+  margin: .25rem 0 .75rem;
+  color: var(--landing-muted);
+}
+
+.landing-page .profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
 .landing-page[data-view="verify"] main > form.box {
   max-width: 42rem;
   margin-right: auto;
@@ -322,14 +349,10 @@
 
 .landing-page .dashboard-summary h2,
 .landing-page .dashboard-certificates h2,
-.landing-page .dashboard-verify h2 {
+.landing-page .dashboard-recent h2 {
   margin: 0 0 1rem;
   color: var(--landing-ink);
   font-size: 1.35rem;
-}
-
-.landing-page .dashboard-verify {
-  scroll-margin-top: 6rem;
 }
 
 .landing-page .dashboard-summary .stats {
@@ -352,6 +375,78 @@
   display: block;
   color: var(--landing-muted);
   font-size: .85rem;
+}
+
+.landing-page .dashboard-recent {
+  min-width: 0;
+}
+
+.landing-page .dashboard-recent-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.landing-page .dashboard-recent-heading h2 {
+  margin-bottom: .25rem;
+}
+
+.landing-page .dashboard-recent-heading p {
+  margin: 0;
+  color: var(--landing-muted);
+}
+
+.landing-page .dashboard-recent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+
+.landing-page .dashboard-recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: .75rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--landing-border);
+}
+
+.landing-page .dashboard-recent-item h3 {
+  color: var(--landing-ink);
+}
+
+.landing-page .dashboard-recent-item small {
+  display: block;
+  margin-top: .2rem;
+}
+
+.landing-page .participant-verification-card h1 {
+  margin: 0;
+  color: var(--landing-ink);
+  font-size: 1.6rem;
+}
+
+.landing-page .participant-verification-card > p {
+  margin: .25rem 0 1.25rem;
+  color: var(--landing-muted);
+}
+
+.landing-page .certificates-page .certificates-heading h1 {
+  margin: 0;
+  color: var(--landing-ink);
+  font-size: 1.6rem;
+}
+
+.landing-page .certificates-page .certificates-heading {
+  align-items: flex-start;
+}
+
+.landing-page .certificates-page .certificates-heading p {
+  margin: .25rem 0 0;
+  color: var(--landing-muted);
 }
 
 .landing-page .certificates-heading {
@@ -446,15 +541,15 @@
   --certificate-preview-paper-width: min(
     calc(100vw - 4rem),
     75rem,
-    calc((100vh - 4rem) * 297 / 210)
+    calc((100vh - 7rem) * 297 / 210)
   );
   --certificate-preview-paper-width: min(
     calc(100vw - 4rem),
     75rem,
-    calc((100dvh - 4rem) * 297 / 210)
+    calc((100dvh - 7rem) * 297 / 210)
   );
   width: calc(var(--certificate-preview-paper-width) + 1.5rem);
-  height: calc(var(--certificate-preview-paper-width) * 210 / 297 + 1.5rem);
+  height: calc(var(--certificate-preview-paper-width) * 210 / 297 + 4rem);
   max-width: none;
   max-height: calc(100vh - 1rem);
   max-height: calc(100dvh - 1rem);
@@ -499,237 +594,12 @@
   padding: 0;
 }
 
-.landing-page .certificate-template-paper {
-  position: relative;
+.landing-page .certificate-preview-pdf {
   display: block;
-  width: min(100%, var(--certificate-preview-paper-width));
-  aspect-ratio: 297 / 210;
-  flex: none;
-  overflow: hidden;
-  color: #111827;
+  width: 100%;
+  height: 100%;
+  border: 0;
   background: #fff;
-  container-type: inline-size;
-  box-shadow: 0 18px 48px rgba(15, 23, 42, .16);
-}
-
-.landing-page .certificate-template-art {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  overflow: hidden;
-  background: transparent;
-}
-
-.landing-page .certificate-template-ribbon {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.landing-page .certificate-template-ribbon-left::before,
-.landing-page .certificate-template-ribbon-left::after,
-.landing-page .certificate-template-ribbon-right::before,
-.landing-page .certificate-template-ribbon-right::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-}
-
-.landing-page .certificate-template-ribbon-left::before {
-  background: #f2c14e;
-  clip-path: polygon(0 0, 19.2% 0, 17.8% 6%, 16.2% 13%, 14.1% 21%, 11.8% 32%, 9.5% 43%, 7.4% 56%, 5.7% 68%, 4.4% 81%, 3.4% 91%, 3% 100%, 0 100%);
-}
-
-.landing-page .certificate-template-ribbon-left::after {
-  background: #2356ff;
-  clip-path: polygon(0 0, 16.8% 0, 15.5% 6%, 13.8% 13%, 11.8% 21%, 9.8% 32%, 7.7% 43%, 6.1% 56%, 4.7% 68%, 3.4% 81%, 2.7% 91%, 2.4% 100%, 0 100%);
-}
-
-.landing-page .certificate-template-ribbon-right::before {
-  background: #f2c14e;
-  clip-path: polygon(100% 21%, 100% 100%, 80.8% 100%, 83.3% 93%, 86.2% 84%, 89.2% 73%, 92% 61%, 94.2% 49%, 96% 37%, 97.4% 27%);
-}
-
-.landing-page .certificate-template-ribbon-right::after {
-  background: #2356ff;
-  clip-path: polygon(100% 25%, 100% 100%, 82.5% 100%, 85.9% 93%, 88.9% 84%, 91.9% 73%, 94.6% 61%, 96.6% 49%, 98% 37%, 99% 27%);
-}
-
-.landing-page .certificate-template-logo {
-  position: absolute;
-  z-index: 1;
-  top: 6.5%;
-  right: 4%;
-  width: 11%;
-  height: auto;
-}
-
-.landing-page .certificate-template-title {
-  position: absolute;
-  z-index: 1;
-  top: 11%;
-  left: 16%;
-  width: 68%;
-  margin: 0;
-  color: #111827;
-  text-align: center;
-  line-height: 1.05;
-}
-
-.landing-page .certificate-template-title span,
-.landing-page .certificate-template-title small {
-  display: block;
-}
-
-.landing-page .certificate-template-title span {
-  font-size: clamp(1.4rem, 6.1cqw, 3.8rem);
-  font-weight: 700;
-  letter-spacing: .025em;
-  text-transform: uppercase;
-}
-
-.landing-page .certificate-template-title small {
-  margin-top: .3em;
-  color: #475569;
-  font-size: clamp(.7rem, 2cqw, 1.3rem);
-  font-weight: 400;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-}
-
-.landing-page .certificate-template-intro {
-  position: absolute;
-  z-index: 1;
-  top: 32%;
-  left: 16%;
-  width: 68%;
-  margin: 0;
-  text-align: center;
-  color: #475569;
-  font-size: clamp(.7rem, 1.8cqw, 1.1rem);
-}
-
-.landing-page .certificate-template-name {
-  position: absolute;
-  z-index: 1;
-  top: 40.5%;
-  left: 16%;
-  width: 68%;
-  margin: 0;
-  text-align: center;
-  color: #0f172a;
-  font-size: clamp(1.6rem, 7.8cqw, 4.4rem);
-  font-weight: 700;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
-.landing-page .certificate-template-name::after {
-  position: absolute;
-  bottom: -.35em;
-  left: 50%;
-  width: 72%;
-  border-top: 1px solid #334155;
-  content: "";
-  transform: translateX(-50%);
-}
-
-.landing-page .certificate-template-description {
-  position: absolute;
-  z-index: 1;
-  top: 57.5%;
-  left: 17%;
-  width: 66%;
-  margin: 0;
-  text-align: center;
-  color: #334155;
-  font-size: clamp(.7rem, 2cqw, 1.2rem);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.landing-page .certificate-template-footer {
-  display: contents;
-}
-
-.landing-page .certificate-template-signatories {
-  position: absolute;
-  z-index: 1;
-  top: 76%;
-  left: 18%;
-  width: 68%;
-  display: flex;
-  justify-content: center;
-  gap: 4%;
-}
-
-.landing-page .certificate-template-signatories[data-count="1"] .certificate-template-signatory {
-  flex: 0 0 42%;
-}
-
-.landing-page .certificate-template-signatory {
-  min-width: 0;
-  flex: 1 1 0;
-  text-align: center;
-  font-size: clamp(.75rem, 1.6cqw, 1rem);
-  line-height: 1.2;
-}
-
-.landing-page .certificate-template-signatory strong {
-  display: block;
-  overflow-wrap: anywhere;
-  font-size: 1.2em;
-  font-weight: 400;
-}
-
-.landing-page .certificate-template-signature-line {
-  display: block;
-  width: 80%;
-  margin: .3rem auto .2rem;
-  border-top: 1px solid #334155;
-}
-
-.landing-page .certificate-template-signatory span:not(.certificate-template-signature-line) {
-  display: block;
-  color: #475569;
-  font-size: .85em;
-}
-
-.landing-page .certificate-template-qr {
-  position: absolute;
-  top: 84.5%;
-  z-index: 1;
-  left: 6.7%;
-  right: auto;
-  display: grid;
-  width: 7.5%;
-  aspect-ratio: 1;
-  place-content: center;
-  justify-items: center;
-  color: #475569;
-  font-size: clamp(.55rem, 1.2cqw, .8rem);
-}
-
-.landing-page .certificate-template-qr small {
-  font-size: .65em;
-}
-
-.landing-page .certificate-template-code {
-  position: absolute;
-  bottom: 3%;
-  z-index: 1;
-  left: 18%;
-  width: 64%;
-  margin: 0;
-  color: #475569;
-  text-align: center;
-  font-size: clamp(.6rem, 1.7cqw, 1rem);
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
-.landing-page .dashboard-verify small {
-  margin-left: .5rem;
 }
 
 .landing-page header {
@@ -788,24 +658,16 @@
 
 .landing-page .landing-actions a.btn.login-link {
   padding: .55rem .85rem;
-  color: #334155;
-  background: transparent;
-  border-color: transparent;
-}
-
-.landing-page .landing-actions .login-link:hover {
-  background: #f1f5f9;
-}
-
-.landing-page .landing-actions a.btn.signup-link {
-  padding: .65rem 1rem;
   color: #111827;
   background: var(--gold);
   border-color: var(--gold);
-  border-radius: .75rem;
 }
 
-.landing-page .signup-short,
+.landing-page .landing-actions .login-link:hover {
+  background: #e8b842;
+  border-color: #e8b842;
+}
+
 .landing-page .landing-menu-toggle {
   display: none;
 }
@@ -915,10 +777,6 @@
 
 .landing-page .verify-section {
   scroll-margin-top: 2.75rem;
-}
-
-.landing-page .dashboard-verify {
-  scroll-margin-top: 5rem;
 }
 
 .landing-page[data-view="verify"] .verify-section {
@@ -1448,11 +1306,6 @@
     padding: .5rem .55rem;
   }
 
-  .landing-page .landing-actions a.btn.signup-link {
-    padding: .58rem .75rem;
-    font-size: .82rem;
-  }
-
   .landing-page .landing-menu-toggle {
     padding: .45rem;
   }
@@ -1466,6 +1319,10 @@
     flex-direction: column;
   }
 
+  .landing-page .profile-form-footer button {
+    align-self: flex-end;
+  }
+
   .landing-page .dashboard-overview {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1476,6 +1333,20 @@
 
   .landing-page .dashboard-summary .stats {
     grid-template-columns: 1fr;
+  }
+
+  .landing-page .dashboard-recent-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .landing-page .dashboard-recent-actions {
+    justify-content: flex-start;
+  }
+
+  .landing-page .dashboard-recent-item {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .landing-page .certificate-item {
@@ -1511,34 +1382,70 @@
 }
 
 @media (max-width: 480px) {
-  .landing-page .certificate-template-organization {
-    font-size: clamp(.5rem, 1.3cqw, .75rem);
+  .landing-page .dashboard-recent-actions {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    gap: .5rem;
+    width: 100%;
   }
 
-  .landing-page .certificate-template-intro {
-    font-size: clamp(.6rem, 1.7cqw, .85rem);
+  .landing-page .dashboard-recent-actions .btn {
+    min-width: 0;
+    padding: .55rem .4rem;
+    font-size: .8rem;
+    text-align: center;
+    white-space: nowrap;
   }
 
-  .landing-page .certificate-template-description {
-    left: 8.4%;
-    width: 69%;
-    font-size: clamp(.42rem, 1.7cqw, .8rem);
+  .landing-page .certificates-heading {
+    align-items: flex-start;
+    gap: .5rem;
   }
 
-  .landing-page .certificate-template-signatory {
-    font-size: clamp(.55rem, 1.5cqw, .8rem);
+  .landing-page .certificates-heading > div {
+    min-width: 0;
   }
 
-  .landing-page .certificate-template-code {
-    font-size: clamp(.5rem, 1.4cqw, .75rem);
+  .landing-page .certificates-page .certificates-heading small {
+    flex: 0 0 auto;
+    margin-top: .2rem;
+    padding: .2rem .45rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    font-size: .75rem;
+    white-space: nowrap;
   }
 
-  .landing-page .signup-long {
-    display: none;
+  .landing-page .certificates-page .certificates-heading h1 {
+    font-size: 1.4rem;
   }
 
-  .landing-page .signup-short {
-    display: inline;
+  .landing-page .certificate-item {
+    gap: .85rem;
+    padding: 1rem;
+  }
+
+  .landing-page .certificate-preview-trigger,
+  .landing-page .certificate-thumb {
+    width: 6.25rem;
+  }
+
+  .landing-page .certificate-thumb {
+    height: 4.25rem;
+    font-size: .5rem;
+  }
+
+  .landing-page .certificate-details p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .5rem;
+  }
+
+  .landing-page .certificate-details code {
+    min-width: 0;
+    font-size: .82rem;
+    overflow-wrap: anywhere;
   }
 
   .landing-page .landing-hero h1 {

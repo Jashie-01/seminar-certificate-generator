@@ -7,12 +7,13 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added admin profile editing and participant password change controls.
+- Added dedicated participant certificate and Verify Code pages, with recent certificate links on the dashboard.
 - Added separate Render seed passwords for sample admin and participant accounts, and documented free-tier data persistence limits.
-- Added a required confirm-password field to registration with server-side matching validation.
 - Added an admin pipeline diagram and grouped stage results, with older runs in a scrollable history.
 - Added a participant Profile page to view and edit a participant's name, sign-in email, and organization.
 - Added a Profile link after Events in the participant navigation.
-- Added a compact responsive floating HTML certificate-template preview with a blurred backdrop and a single X exit, without a text header; its accessible label clarifies that it is not the issued certificate image.
+- Added a reusable modal preview for actual issued certificate PDFs.
 - Added tests for participant profile updates and certificate preview/download behavior.
 - Added a downloadable attendee CSV template beside the admin upload control.
 - Added visible labels to event creation and editing fields.
@@ -33,6 +34,16 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Changed certificate PDF filenames to use a sanitized seminar title.
+- Changed certificate previews from an HTML mockup to the actual generated PDF in the reusable modal, with page-fit zoom and background scroll locking.
+- Shortened the printed certificate footer to show the code and QR verification instruction; retained a manual-code fallback if QR generation fails.
+- Improved mobile certificate card spacing and wrapping, kept dashboard actions on one row, and aligned the profile Save changes button with Change password.
+- Simplified logged-in participant footers to show only the copyright notice.
+- Styled the public-header Log in link as a gold primary button.
+- Renamed the admin navigation item “Events & Templates” to “Events”.
+- Added a collapsible hamburger menu for admin navigation on mobile.
+- Changed batch generation progress to fill left-to-right and complete only after the server responds.
+- Kept a single shared profile update notice instead of rendering a duplicate notice inside the profile card.
 - Added the landing-page hamburger navigation to the public Home and Verify pages on mobile.
 - Balanced the top and bottom spacing around the landing-page contact card.
 - Moved public certificate verification off the landing page to its own `/verify` page, keeping the existing design and direct QR-code links.
@@ -84,13 +95,15 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Fixed
 
-- Made certificate PDF links download in the browser and replaced the PDF viewer with a floating HTML template matched to the generated landscape certificate.
+- Made certificate PDF links download in the browser with a sanitized seminar-based filename.
 - Made the signed-in user's name and role visible in the light header.
 
 ### Removed
 
+- Removed participant self-deactivation from the profile page and its route.
+- Removed public self-registration; old `/register` links redirect to login and explain that organizers create participant accounts.
 - Removed the hero and About-section badges and extra statistics from the public landing page.
 - Removed course and internal system details from public-facing landing page copy.
 - Removed the visible label above event search while retaining its accessible name.
-- Removed the shared footer from login and registration pages.
+- Removed the shared footer from the login page.
 - Removed the standalone certificate verification template.

@@ -15,4 +15,3 @@ function addPasswordToggle(buttonId, inputId, slashId, label) {
 }
 
 addPasswordToggle("eye", "pw", "slash", "password");
-addPasswordToggle("confirm-eye", "confirm-pw", "confirm-slash", "confirm password");

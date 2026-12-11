@@ -19,6 +19,10 @@ The free service stores SQLite on an ephemeral filesystem. Restarts and redeploy
 ## Participant management
 Admins can upload a CSV for batch certificate creation or add one participant to a selected seminar from the Participants page. Individual additions use the same CSV pipeline stages and create a certificate. Batch certificate emails link to the password setup page, where participants can request a separate, one-time link to set or reset their password; it expires after 24 hours. Individual additions email the one-time setup link directly. Sandbox mode simulates email delivery.
 
+Participants can edit their details and change their password from `/profile`.
+
+The participant dashboard provides an account summary and recent certificates. `/certificates` shows all issued certificates with preview and download actions. The public `/verify` page keeps its public layout, while signed-in participants see the verification form in an authenticated card layout.
+
 ## Public verification
 The landing page links to the standalone `/verify` page. Certificate QR codes open `/verify?code=...` directly, where anyone can check whether a certificate code is valid.
 

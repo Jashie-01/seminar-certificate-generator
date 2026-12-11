@@ -251,12 +251,16 @@ def make_pdf(
     qr = get_qr(link)
     if qr:
         pdf.image(io.BytesIO(qr), x=20, y=177, w=22)
+        footer = f"Code {code}. Scan QR to verify."
+    else:
+        footer = f"Code {code}. Enter this code on SertiPy's Verify page."
+    footer_size = fit_size(pdf, latin(footer), 10, content_width - 4, minimum=8)
     line(
         195,
-        f"Code {code}. Verify at {link}",
-        10,
+        footer,
+        footer_size,
         x=49,
-        width=198,
+        width=content_width,
         height=7,
         align="C",
     )

@@ -98,7 +98,7 @@ class DatabaseMigrationTests(unittest.TestCase):
             con = connect(path)
             columns = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
             participant = con.execute(
-                "SELECT id,name,email,college FROM users WHERE email=?",
+                "SELECT id,name,email,college,active FROM users WHERE email=?",
                 ("ari@example.com",),
             ).fetchone()
             con.close()
@@ -106,6 +106,7 @@ class DatabaseMigrationTests(unittest.TestCase):
         self.assertNotIn("student_id", columns)
         self.assertEqual(participant["name"], "Ari Sample")
         self.assertEqual(participant["college"], "PSU")
+        self.assertEqual(participant["active"], 1)
 
 
 class SeedTests(unittest.TestCase):
@@ -540,21 +541,124 @@ class WebTests(unittest.TestCase):
             landing_nav.index(b"Contact"),
             landing_nav.index(b"Verify a certificate"),
         )
-        self.assertIn(b'<span class="brand-name">SertiPy</span></a>', home.data)
+        self.assertIn(b'<span class="brand-name">SertiPy</span>', home.data)
         self.assertNotIn(b'class="brand-context"', home.data)
         self.assertIn(b'class="landing-footer"', home.data)
-        for url in ("/login", "/register", "/verify"):
+        for url in ("/login", "/password-setup", "/verify"):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertIn(b"/static/landing.css", response.data)
-            if url in ("/login", "/register"):
+            if url == "/login":
                 self.assertNotIn(b'class="landing-footer"', response.data)
             else:
                 self.assertIn(b'class="landing-footer"', response.data)
+                self.assertIn(b'class="footer-grid"', response.data)
+        self.assertNotIn(b'href="/register"', home.data)
+        registration = self.client.get("/register")
+        self.assertEqual(registration.status_code, 302)
+        self.assertEqual(registration.location, "/login")
+
+    def test_admin_profile_updates_own_details(self):
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/profile")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Admin profile", page.data)
+        self.assertIn(b'action="/admin/profile/password"', page.data)
+        self.assertIn(b'href="/admin/profile" class="on"', page.data)
+
+        response = self.client.post(
+            "/admin/profile",
+            data={
+                "name": "Admin Updated",
+                "email": "admin.updated@example.com",
+                "college": "PSU CICT",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        con = connect(self.db_path)
+        admin = con.execute(
+            "SELECT name,email,college FROM users WHERE id=1"
+        ).fetchone()
+        con.close()
+        self.assertEqual(
+            tuple(admin), ("Admin Updated", "admin.updated@example.com", "PSU CICT")
+        )
+
+        duplicate = self.client.post(
+            "/admin/profile",
+            data={
+                "name": "Admin Updated",
+                "email": "participant1@example.com",
+                "college": "PSU CICT",
+            },
+        )
+        self.assertEqual(duplicate.status_code, 302)
+        con = connect(self.db_path)
+        email = con.execute("SELECT email FROM users WHERE id=1").fetchone()["email"]
+        con.close()
+        self.assertEqual(email, "admin.updated@example.com")
+
+    def test_admin_password_change_checks_current_and_confirmation(self):
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        wrong_current = self.client.post(
+            "/admin/profile/password",
+            data={
+                "current_password": "wrong-password",
+                "password": "UpdatedPassword123!",
+                "confirm_password": "UpdatedPassword123!",
+            },
+        )
+        self.assertEqual(wrong_current.status_code, 302)
+        con = connect(self.db_path)
+        password_hash = con.execute(
+            "SELECT password FROM users WHERE id=1"
+        ).fetchone()["password"]
+        con.close()
+        self.assertTrue(check_password_hash(password_hash, "Test1234!"))
+
+        mismatch = self.client.post(
+            "/admin/profile/password",
+            data={
+                "current_password": "Test1234!",
+                "password": "UpdatedPassword123!",
+                "confirm_password": "DifferentPassword123!",
+            },
+        )
+        self.assertEqual(mismatch.status_code, 302)
+        changed = self.client.post(
+            "/admin/profile/password",
+            data={
+                "current_password": "Test1234!",
+                "password": "UpdatedPassword123!",
+                "confirm_password": "UpdatedPassword123!",
+            },
+        )
+        self.assertEqual(changed.status_code, 302)
+        con = connect(self.db_path)
+        password_hash = con.execute(
+            "SELECT password FROM users WHERE id=1"
+        ).fetchone()["password"]
+        con.close()
+        self.assertTrue(check_password_hash(password_hash, "UpdatedPassword123!"))
+        self.assertFalse(check_password_hash(password_hash, "Test1234!"))
+
+    def test_participant_cannot_open_admin_profile(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        self.assertEqual(self.client.get("/admin/profile").status_code, 403)
+        self.assertEqual(
+            self.client.post("/admin/profile/password").status_code, 403
+        )
 
     def test_admin_pages_edit_delete(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
-        events_page = self.client.get("/events")
+        events_page = self.client.get("/admin/events")
         self.assertEqual(events_page.status_code, 200)
         for field in ("event-title", "event-date", "event-hours", "edit-title-1", "edit-date-1", "edit-hours-1"):
             self.assertIn(f'for="{field}"'.encode(), events_page.data)
@@ -565,10 +669,14 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'class="event-action-buttons"', events_page.data)
         self.assertIn(b'/static/js/modal.js', events_page.data)
         self.assertNotIn(b"<details>", events_page.data)
-        for tab in ("events", "participants", "generator", "logs", "pipeline"):
+        for tab in ("events", "participants", "generator", "logs", "pipeline", "profile"):
             response = self.client.get(f"/admin/{tab}")
             self.assertEqual(response.status_code, 200)
             self.assertNotIn(b"/static/landing.css", response.data)
+            self.assertIn(b'class="admin-nav"', response.data)
+            self.assertIn(b'class="admin-nav-desktop"', response.data)
+            self.assertIn(b'class="admin-nav-mobile"', response.data)
+            self.assertIn(b'aria-controls="admin-nav-mobile-links"', response.data)
             header = response.data.split(b"</header>", 1)[0]
             self.assertNotIn(b"<details>", header)
             self.assertIn(b'action="/logout"', header)
@@ -740,17 +848,20 @@ class WebTests(unittest.TestCase):
         con.commit()
         con.close()
 
-        page = self.client.get("/events")
+        page = self.client.get("/admin/events")
         self.assertNotIn(b"events-scrollable", page.data)
         self.assertNotIn(b'tabindex="0"', page.data)
 
         self.client.post("/seminars", data={"title": "Seminar 9", "date": "2026-12-10", "hours": "4"})
-        page = self.client.get("/events")
+        page = self.client.get("/admin/events")
         self.assertIn(b"events-scrollable", page.data)
         self.assertIn(b'tabindex="0" aria-label="Scrollable events list"', page.data)
 
     def test_events_live_search_markup(self):
-        page = self.client.get("/events")
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/events")
         self.assertEqual(page.status_code, 200)
         self.assertNotIn(b'<label class="field-label" for="event-search">', page.data)
         self.assertIn(b'aria-label="Search events by title"', page.data)
@@ -791,6 +902,9 @@ class WebTests(unittest.TestCase):
         script = self.client.get("/static/js/upload.js")
         self.assertEqual(script.status_code, 200)
         self.assertIn(b'fetch("/admin/check"', script.data)
+        self.assertIn(b'XMLHttpRequest()', script.data)
+        self.assertIn(b'progress.value = 100', script.data)
+        self.assertNotIn(b'progress.removeAttribute("value")', script.data)
         self.assertIn(b'template: template.value', script.data)
         self.assertIn(b'signatory2_title: signatoryInputs[3].value', script.data)
         template = self.client.get("/static/downloads/attendee-template.csv")
@@ -860,54 +974,88 @@ class WebTests(unittest.TestCase):
             ("Alex Smith", "Dean", "Jamie Lee", "Organizer"),
         )
 
+    def test_import_ajax_returns_json_and_preserves_flash_message(self):
+        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        response = self.client.post(
+            "/import",
+            data={},
+            headers={"X-Requested-With": "XMLHttpRequest"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            {"redirect": "/admin/generator", "success": False},
+        )
+        page = self.client.get("/admin/generator")
+        self.assertIn(b"Choose an event and a CSV file.", page.data)
+
     def test_participant_pages(self):
         self.client.post(
             "/login",
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
-        for url in ("/", "/events", "/profile"):
+        for url in ("/", "/certificates", "/verify", "/profile"):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertIn(b"/static/landing.css", response.data)
             header = response.data.split(b"</header>", 1)[0]
             self.assertIn(b'class="participant-menu"', header)
             self.assertIn(b"Open participant navigation", header)
-            for label in (b"Dashboard", b"My Certificates", b"Verify Code", b"Events"):
+            for label in (b"Dashboard", b"My Certificates", b"Verify Code"):
                 self.assertIn(label, header)
-            self.assertIn(b'href="/#verify-code"', header)
+            self.assertIn(b'href="/certificates"', header)
+            self.assertIn(b'href="/verify"', header)
             self.assertIn(b'action="/logout"', header)
             self.assertNotIn(b'class="user-identity"', header)
             self.assertIn(b'class="participant-footer"', response.data)
             self.assertNotIn(b'class="landing-footer"', response.data)
-            self.assertIn(b"Contact support", response.data)
+            self.assertIn(b"© 2026 SertiPy. All rights reserved.", response.data)
+            self.assertNotIn(b'class="footer-grid"', response.data)
+            self.assertNotIn(b"Contact support", response.data)
             if url == "/profile":
                 self.assertIn(b"Your profile", response.data)
                 self.assertIn(b'href="/profile" class="on"', response.data)
                 self.assertNotIn(b'name="student_id"', response.data)
                 self.assertIn(b'name="college"', response.data)
+            if url == "/certificates":
+                self.assertIn(b"My certificates", response.data)
+                self.assertIn(b'href="/certificates" class="on"', response.data)
+                self.assertIn(b'class="certificate-preview-trigger"', response.data)
+            if url == "/verify":
+                self.assertIn(b'href="/verify" class="on"', response.data)
+                self.assertIn(b'class="verification-controls"', response.data)
+                self.assertIn(b'class="participant-verification-card"', response.data)
+                self.assertNotIn(b'class="landing-section verify-section"', response.data)
             if url == "/":
                 dashboard = response.data
-        self.assertIn(b'id="verify-code"', dashboard)
-        self.assertIn(b'action="/verify"', dashboard)
         profile_start = dashboard.index(b'class="profile-banner"')
         summary_start = dashboard.index(b'class="box dashboard-summary"')
-        certificates_start = dashboard.index(b'class="box dashboard-certificates"')
+        recent_start = dashboard.index(b'class="box dashboard-recent"')
         self.assertIn(b'<div class="dashboard-overview">', dashboard)
         self.assertLess(profile_start, summary_start)
-        self.assertLess(summary_start, certificates_start)
-        self.assertIn(b'</section>\n  </div>\n\n  <section class="box dashboard-certificates"', dashboard)
+        self.assertLess(summary_start, recent_start)
+        self.assertIn(b"Recent certificates", dashboard)
+        self.assertIn(b'href="/certificates">View all certificates</a>', dashboard)
+        self.assertIn(b'href="/verify">Verify a code</a>', dashboard)
+        self.assertNotIn(b'class="certificate-preview-dialog"', dashboard)
+        self.assertNotIn(b'class="dashboard-verify"', dashboard)
         self.assertNotIn(b'class="avatar"', dashboard)
         self.assertIn(b"Juan dela Cruz", dashboard)
         self.assertNotIn(b"2023-0412", dashboard)
         self.assertIn(b"Seminars attended", dashboard)
         self.assertIn(b"Verified certificates", dashboard)
         self.assertIn(b"Training hours", dashboard)
+        self.assertEqual(self.client.get("/events").status_code, 404)
 
-    def test_registration_does_not_collect_student_id(self):
-        registration = self.client.get("/register")
-        self.assertNotIn(b'name="student_id"', registration.data)
-        self.assertIn(b'name="college"', registration.data)
-        self.assertIn(b'name="confirm_password"', registration.data)
+    def test_public_registration_is_disabled(self):
+        response = self.client.get("/register")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/login")
+        login_page = self.client.get(response.location)
+        self.assertIn(b"Participant accounts are created by seminar organizers.", login_page.data)
+        self.assertIn(b'href="/password-setup"', login_page.data)
+        self.assertNotIn(b'href="/register"', login_page.data)
+        self.assertIn(b'action="/login"', login_page.data)
 
         response = self.client.post(
             "/register",
@@ -916,60 +1064,43 @@ class WebTests(unittest.TestCase):
                 "email": "new.participant@example.com",
                 "password": "Secure123!",
                 "confirm_password": "Secure123!",
-                "student_id": "SHOULD_NOT_BE_STORED",
-                "college": "PSU CICT",
             },
         )
-        self.assertEqual(response.status_code, 302)
-        con = connect(self.db_path)
-        columns = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
-        participant = con.execute(
-            "SELECT college FROM users WHERE email=?",
-            ("new.participant@example.com",),
-        ).fetchone()
-        con.close()
-
-        self.assertNotIn("student_id", columns)
-        self.assertEqual(participant["college"], "PSU CICT")
-
-    def test_registration_rejects_mismatched_password_confirmation(self):
-        response = self.client.post(
-            "/register",
-            data={
-                "name": "New Participant",
-                "email": "mismatch@example.com",
-                "password": "Secure123!",
-                "confirm_password": "Different123!",
-            },
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/register")
-        self.assertIn(
-            "Passwords do not match.",
-            self.client.get("/register").get_data(as_text=True),
-        )
+        self.assertEqual(response.status_code, 405)
         con = connect(self.db_path)
         participant = con.execute(
             "SELECT id FROM users WHERE email=?",
-            ("mismatch@example.com",),
+            ("new.participant@example.com",),
         ).fetchone()
         con.close()
         self.assertIsNone(participant)
 
-    def test_verify_code_navigation_targets_dashboard(self):
+    def test_verify_code_navigation_targets_dedicated_page(self):
         self.client.post(
             "/login",
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
         dashboard = self.client.get("/").data
-        self.assertIn(b'href="/#verify"', dashboard)
-        self.assertIn(
-            b'<form id="verify" class="box dashboard-verify" action="/verify#verify">',
-            dashboard,
+        self.assertIn(b'href="/verify">Verify a code</a>', dashboard)
+        self.assertIn(b'href="/certificates">View all certificates</a>', dashboard)
+        self.assertNotIn(b'<form id="verify"', dashboard)
+
+        verify_page = self.client.get("/verify")
+        self.assertEqual(verify_page.status_code, 200)
+        self.assertIn(b'href="/verify" class="on"', verify_page.data)
+        self.assertIn(b'class="verification-controls"', verify_page.data)
+        self.assertIn(b'class="participant-verification-card"', verify_page.data)
+        self.assertNotIn(b'class="landing-section verify-section"', verify_page.data)
+
+    def test_certificate_list_requires_a_participant(self):
+        response = self.client.get("/certificates")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/login")
+
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
         )
-        self.assertIn(b'<button type="submit" class="ghost">Verify</button>', dashboard)
-        self.assertIn(b'/static/landing.js', dashboard)
-        self.assertIn(b'href="/verify?code=CERT-2026-SAMPLE03#verify"', dashboard)
+        self.assertEqual(self.client.get("/certificates").status_code, 403)
 
     def test_certificate_pdf_download_header(self):
         con = connect(self.db_path)
@@ -991,7 +1122,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(download.mimetype, "application/pdf")
         self.assertEqual(
             download.headers["Content-Disposition"],
-            'attachment; filename="sertipy-certificate.pdf"',
+            'attachment; filename="Python_Seminar_1.pdf"',
         )
         self.assertEqual(
             make_pdf_mock.call_args[1]["signatories"],
@@ -1027,7 +1158,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(preview.mimetype, "application/pdf")
         self.assertEqual(
             preview.headers["Content-Disposition"],
-            'inline; filename="sertipy-certificate.pdf"',
+            'inline; filename="Python_Seminar_1.pdf"',
         )
         self.assertEqual(make_pdf_mock.call_args.args[3], "CERT-2026-SAMPLE01")
 
@@ -1037,34 +1168,32 @@ class WebTests(unittest.TestCase):
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
         with patch.dict(os.environ, {"ORG_NAME": "", "SIGNATORY": ""}):
-            dashboard = self.client.get("/").data
-        self.assertIn(b'class="certificate-preview-trigger"', dashboard)
-        self.assertIn(b'class="app-modal certificate-preview-dialog"', dashboard)
-        self.assertIn(b'class="certificate-template-paper"', dashboard)
-        self.assertIn(b'class="certificate-template-art"', dashboard)
-        self.assertIn(b'<span>Certificate</span>', dashboard)
-        self.assertIn(b'<small>of participation</small>', dashboard)
-        self.assertIn(b"Proudly presented to", dashboard)
+            certificates = self.client.get("/certificates").data
+        self.assertIn(b'class="certificate-preview-trigger"', certificates)
+        self.assertIn(b'class="app-modal certificate-preview-dialog"', certificates)
         self.assertIn(
-            b'aria-label="Certificate template preview for Python Seminar 3. Layout preview only; not the issued certificate image."',
-            dashboard,
+            b'aria-label="Preview of the issued certificate for Python Seminar 3"',
+            certificates,
         )
-        self.assertNotIn(b'class="certificate-preview-toolbar"', dashboard)
-        self.assertNotIn(b"Certificate template preview:", dashboard)
         self.assertIn(
-            b"for actively participating in Python Seminar 3, held on November 3, 2026",
-            dashboard,
+            b'data-lazy-src="/certificates/CERT-2026-SAMPLE03/preview#zoom=page-fit"',
+            certificates,
         )
-        self.assertIn(b"Seminar Organizer", dashboard)
-        self.assertNotIn(b"<iframe", dashboard)
-        self.assertIn(b'class="certificate-template-qr"', dashboard)
-        self.assertIn(b'aria-label="Exit certificate preview"', dashboard)
-        self.assertIn(b'class="btn certificate-verify-button"', dashboard)
-        self.assertIn(b'download="sertipy-certificate.pdf"', dashboard)
-        self.assertIn(b'/static/js/modal.js', dashboard)
+        self.assertIn(
+            b'title="Issued certificate for Python Seminar 3"',
+            certificates,
+        )
+        self.assertNotIn(b"certificate-template-paper", certificates)
+        self.assertIn(b'aria-label="Exit certificate preview"', certificates)
+        self.assertIn(b'class="btn certificate-verify-button"', certificates)
+        self.assertIn(b'download="Python_Seminar_3.pdf"', certificates)
+        self.assertIn(
+            b'href="/verify?code=CERT-2026-SAMPLE03#verify"', certificates
+        )
+        self.assertIn(b'/static/js/modal.js', certificates)
         self.assertLess(
-            dashboard.index(b'class="certificate-details"'),
-            dashboard.index(b'class="certificate-actions"'),
+            certificates.index(b'class="certificate-details"'),
+            certificates.index(b'class="certificate-actions"'),
         )
 
     def test_participant_preview_shows_seminar_signatories(self):
@@ -1086,14 +1215,14 @@ class WebTests(unittest.TestCase):
             data={"email": "participant1@example.com", "password": "Test1234!"},
         )
 
-        dashboard = self.client.get("/").data
-        self.assertIn(b'data-count="1"', dashboard)
-        self.assertIn(b'data-count="2"', dashboard)
-        self.assertIn(b"Alex Smith", dashboard)
-        self.assertIn(b"Jamie Lee", dashboard)
-        self.assertIn(b"Sam Patel", dashboard)
+        certificates = self.client.get("/certificates").data
+        self.assertIn(b'data-count="1"', certificates)
+        self.assertIn(b'data-count="2"', certificates)
+        self.assertIn(b"Alex Smith", certificates)
+        self.assertIn(b"Jamie Lee", certificates)
+        self.assertIn(b"Sam Patel", certificates)
 
-    def test_profile_is_available_beside_events(self):
+    def test_profile_is_available_in_participant_navigation(self):
         self.client.post(
             "/login",
             data={"email": "participant1@example.com", "password": "Test1234!"},
@@ -1101,7 +1230,7 @@ class WebTests(unittest.TestCase):
         response = self.client.get("/profile")
         self.assertEqual(response.status_code, 200)
         participant_nav = response.data.split(b'<nav class="participant-nav"', 1)[1].split(b"</nav>", 1)[0]
-        self.assertLess(participant_nav.index(b'href="/events"'), participant_nav.index(b'href="/profile"'))
+        self.assertNotIn(b'href="/events"', participant_nav)
         self.assertIn(b'href="/profile" class="on"', participant_nav)
         self.assertIn(b"Your profile", response.data)
 
@@ -1121,7 +1250,7 @@ class WebTests(unittest.TestCase):
         for key in ("name", "email", "college"):
             self.assertIn(updated[key].encode(), profile.data)
         self.assertNotIn(b'name="student_id"', profile.data)
-        self.assertIn(b"Your profile has been updated.", profile.data)
+        self.assertEqual(profile.data.count(b"Your profile has been updated."), 1)
         con = connect(self.db_path)
         participant = con.execute(
             "SELECT name,email,college FROM users WHERE email=?",
@@ -1144,6 +1273,64 @@ class WebTests(unittest.TestCase):
 
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
         self.assertEqual(self.client.get("/profile").status_code, 403)
+
+    def test_participant_password_change_requires_current_and_matching_password(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        page = self.client.get("/profile")
+        self.assertIn(b'action="/profile/password"', page.data)
+        self.assertNotIn(b"Deactivate account", page.data)
+        self.assertNotIn(b'action="/profile/deactivate"', page.data)
+        self.assertEqual(self.client.post("/profile/deactivate").status_code, 404)
+
+        rejected = self.client.post(
+            "/profile/password",
+            data={
+                "current_password": "wrong-password",
+                "password": "UpdatedPassword123!",
+                "confirm_password": "UpdatedPassword123!",
+            },
+        )
+        self.assertEqual(rejected.status_code, 302)
+        con = connect(self.db_path)
+        password_hash = con.execute(
+            "SELECT password FROM users WHERE email='participant1@example.com'"
+        ).fetchone()["password"]
+        con.close()
+        self.assertTrue(check_password_hash(password_hash, "Test1234!"))
+
+        for password, confirm_password in (
+            ("short", "short"),
+            ("UpdatedPassword123!", "DifferentPassword123!"),
+        ):
+            response = self.client.post(
+                "/profile/password",
+                data={
+                    "current_password": "Test1234!",
+                    "password": password,
+                    "confirm_password": confirm_password,
+                },
+            )
+            self.assertEqual(response.status_code, 302)
+
+        changed = self.client.post(
+            "/profile/password",
+            data={
+                "current_password": "Test1234!",
+                "password": "UpdatedPassword123!",
+                "confirm_password": "UpdatedPassword123!",
+            },
+        )
+        self.assertEqual(changed.status_code, 302)
+        con = connect(self.db_path)
+        password_hash = con.execute(
+            "SELECT password FROM users WHERE email='participant1@example.com'"
+        ).fetchone()["password"]
+        con.close()
+        self.assertTrue(check_password_hash(password_hash, "UpdatedPassword123!"))
+        self.assertFalse(check_password_hash(password_hash, "Test1234!"))
 
     def test_verify(self):
         public_home = self.client.get("/")
@@ -1175,6 +1362,17 @@ class WebTests(unittest.TestCase):
         lowercase = self.client.get("/verify?code=cert-2026-sample01")
         self.assertIn(b"Certificate verified.", lowercase.data)
 
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        participant_verify = self.client.get(
+            "/verify?code=CERT-2026-SAMPLE01"
+        )
+        self.assertEqual(participant_verify.status_code, 200)
+        self.assertIn(b'class="participant-verification-card"', participant_verify.data)
+        self.assertIn(b"Certificate verified.", participant_verify.data)
+
     def test_admin_verification_lookup_uses_admin_card_layout(self):
         self.client.post(
             "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
@@ -1201,7 +1399,9 @@ class ExternalApiTests(unittest.TestCase):
 
     def test_qr_failure_still_makes_pdf(self):
         certificate._fetch_qr.cache_clear()
-        with patch("services.certificate.requests.get", side_effect=requests.Timeout):
+        with patch(
+            "services.certificate.requests.get", side_effect=requests.Timeout
+        ) as qr_request:
             pdf = certificate.make_pdf(
                 "A " * 60,
                 "T",
@@ -1214,6 +1414,46 @@ class ExternalApiTests(unittest.TestCase):
                 ],
             )
         self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertEqual(
+            qr_request.call_args.kwargs["params"]["data"],
+            "http://x/v",
+        )
+
+    def test_certificate_footer_uses_qr_or_short_manual_fallback(self):
+        link = "https://seminar-certificate-generator.onrender.com/verify?code=CERT-2026-43E286"
+
+        def render_footer(qr):
+            with patch("services.certificate.FPDF") as pdf_class, patch(
+                "services.certificate.get_qr", return_value=qr
+            ):
+                pdf_mock = pdf_class.return_value
+                pdf_mock.get_string_width.return_value = 0
+                pdf_mock.get_y.return_value = 150
+                pdf_mock.output.return_value = b"%PDF-test"
+                pdf = certificate.make_pdf(
+                    "Juan dela Cruz",
+                    "Python Seminar",
+                    "2026-12-01",
+                    "CERT-2026-43E286",
+                    link,
+                )
+                cell_texts = [
+                    call.args[2]
+                    for call in pdf_mock.cell.call_args_list
+                    if len(call.args) > 2
+                ]
+            self.assertTrue(pdf.startswith(b"%PDF"))
+            return cell_texts
+
+        qr_footer = render_footer(b"mock QR image")
+        self.assertIn("Code CERT-2026-43E286. Scan QR to verify.", qr_footer)
+        self.assertFalse(any(link in text for text in qr_footer))
+
+        fallback_footer = render_footer(None)
+        self.assertIn(
+            "Code CERT-2026-43E286. Enter this code on SertiPy's Verify page.",
+            fallback_footer,
+        )
 
     def test_delivery_email_includes_account_setup_link_and_certificate(self):
         con = connect(":memory:")

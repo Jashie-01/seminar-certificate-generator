@@ -51,8 +51,13 @@ def create_app(db_path="sertipy.db", testing=False):
     def load():
         g.db = connect(db_path)
         g.user = g.db.execute(
-            "SELECT * FROM users WHERE id=?", (session.get("uid"),)
+            "SELECT * FROM users WHERE id=? AND active=1", (session.get("uid"),)
         ).fetchone()
+        if session.get("uid") and not g.user:
+            csrf_token = session.get("csrf")
+            session.clear()
+            if csrf_token:
+                session["csrf"] = csrf_token
         session.setdefault("csrf", secrets.token_hex(16))
         if (
             request.method == "POST"

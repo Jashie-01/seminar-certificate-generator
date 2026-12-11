@@ -199,9 +199,66 @@
       event.preventDefault();
       return;
     }
+    event.preventDefault();
     setStepState(stepThree, "Generating certificates...", "pending");
     generate.disabled = true;
-    progress.removeAttribute("value");
+    progress.value = 0;
+    summary.textContent = "Uploading the CSV and generating certificates...";
+
+    const request = new XMLHttpRequest();
+    let progressTimer = null;
+
+    request.upload.addEventListener("progress", uploadEvent => {
+      if (uploadEvent.lengthComputable) {
+        progress.value = Math.round(uploadEvent.loaded / uploadEvent.total * 25);
+      }
+    });
+    request.upload.addEventListener("load", () => {
+      progress.value = Math.max(progress.value, 25);
+      progressTimer = window.setInterval(() => {
+        progress.value = Math.min(progress.value + 1, 90);
+      }, 100);
+    });
+    request.addEventListener("load", () => {
+      if (progressTimer !== null) window.clearInterval(progressTimer);
+
+      let result;
+      try {
+        result = JSON.parse(request.responseText);
+      } catch {
+        summary.textContent = "The server returned an unreadable response. Refresh before trying again.";
+        setStepState(stepThree, "Check the result", "error");
+        return;
+      }
+      if (request.status < 200 || request.status >= 300
+          || typeof result.redirect !== "string"
+          || typeof result.success !== "boolean") {
+        summary.textContent = "The request could not be confirmed. Refresh before trying again.";
+        setStepState(stepThree, "Check the result", "error");
+        return;
+      }
+
+      progress.value = 100;
+      summary.textContent = result.success
+        ? "Generation complete. Loading results..."
+        : "Generation finished. Loading the result message...";
+      setStepState(
+        stepThree,
+        result.success ? "Complete" : "Review result",
+        result.success ? "ready" : "error"
+      );
+      window.setTimeout(() => window.location.assign(result.redirect), 350);
+    });
+    request.addEventListener("error", () => {
+      if (progressTimer !== null) window.clearInterval(progressTimer);
+      summary.textContent = "The request was interrupted. Refresh before trying again to avoid duplicate certificates.";
+      setStepState(stepThree, "Request status unknown", "error");
+    });
+
+    request.open(form.method.toUpperCase(), form.action);
+    request.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+    request.setRequestHeader("Accept", "application/json");
+    request.send(new FormData(form));
   });
 
   loadSeminarSignatories();

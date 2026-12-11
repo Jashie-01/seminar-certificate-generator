@@ -18,105 +18,33 @@
     </section>
   </div>
 
-  <section class="box dashboard-certificates" id="certs" aria-labelledby="certificates-heading">
-    <div class="certificates-heading">
-      <h2 id="certificates-heading">My earned certificates</h2>
-      <small>{{ certs|length }} issued</small>
+  <section class="box dashboard-recent" aria-labelledby="recent-certificates-heading">
+    <div class="dashboard-recent-heading">
+      <div>
+        <h2 id="recent-certificates-heading">Recent certificates</h2>
+        <p>{{ certs|length }} certificates issued</p>
+      </div>
+      <div class="dashboard-recent-actions">
+        <a class="btn ghost" href="/verify">Verify a code</a>
+        <a class="btn" href="/certificates">View all certificates</a>
+      </div>
     </div>
-    {% for c in certs %}
-    <article class="certificate-item">
-      <button class="certificate-preview-trigger" type="button"
-              data-modal-open="certificate-preview-{{ loop.index }}"
-              aria-label="Preview certificate for {{ c.title }}">
-        <span class="thumb certificate-thumb">CERTIFICATE</span>
-      </button>
-      <div class="certificate-details">
+    {% for c in recent_certs %}
+    <article class="dashboard-recent-item">
+      <div>
         <h3>{{ c.title }}</h3>
         <small>Issued {{ c.date }} · {{ c.hours|int }} hours</small>
-        <p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
       </div>
-      <div class="certificate-actions">
-        <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="sertipy-certificate.pdf">Download PDF</a>
-        <a class="btn certificate-verify-button" href="/verify?code={{ c.code }}#verify">View verification link</a>
-      </div>
+      <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="{{ c.download_filename }}">Download PDF</a>
     </article>
-    <dialog class="app-modal certificate-preview-dialog" id="certificate-preview-{{ loop.index }}"
-            aria-label="Certificate template preview for {{ c.title }}. Layout preview only; not the issued certificate image.">
-      <div class="certificate-preview-shell">
-        <button class="app-modal-close certificate-preview-close" type="button"
-                data-modal-close aria-label="Exit certificate preview">&times;</button>
-        <div class="certificate-preview-stage">
-          <article class="certificate-template-paper" aria-label="Certificate template preview for {{ c.title }}">
-            <div class="certificate-template-art" aria-hidden="true">
-              <span class="certificate-template-ribbon certificate-template-ribbon-left"></span>
-              <span class="certificate-template-ribbon certificate-template-ribbon-right"></span>
-            </div>
-            <img class="certificate-template-logo" src="/static/logo.png" alt="">
-            <h3 class="certificate-template-title">
-              <span>Certificate</span>
-              <small>of participation</small>
-            </h3>
-            <p class="certificate-template-intro">Proudly presented to</p>
-            <p class="certificate-template-name">{{ c.name }}</p>
-            <p class="certificate-template-description">{{ c.preview_text }}</p>
-            <div class="certificate-template-footer">
-              <div class="certificate-template-signatories" data-count="{{ c.signatories|length }}">
-                {% for signer in c.signatories %}
-                <div class="certificate-template-signatory">
-                  <strong>{{ signer.name }}</strong>
-                  <span class="certificate-template-signature-line" aria-hidden="true"></span>
-                  <span>{{ signer.title }}</span>
-                </div>
-                {% endfor %}
-              </div>
-              <div class="certificate-template-qr" aria-label="QR placeholder in the certificate template">
-                <span>QR</span>
-                <small>Placeholder</small>
-              </div>
-            </div>
-            <p class="certificate-template-code">Code {{ c.code }}. Verify at {{ c.verify_url }}</p>
-          </article>
-        </div>
-      </div>
-    </dialog>
     {% else %}
     <p>No certificates yet. They appear after an organizer issues them.</p>
     {% endfor %}
   </section>
-
-  <form id="verify" class="box dashboard-verify" action="/verify#verify">
-    <h2>Verify certificate code</h2>
-    <input name="code" placeholder="CERT-2026-XXXXXX" required>
-    <button type="submit" class="ghost">Verify</button>
-    <small>Public verification page, QR enabled</small>
-  </form>
-
-  {% if verification_cert %}
-  <p class="box verification-result verification-result--success" role="status" data-verification-result>
-    <span class="verification-result-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m7 12 3.2 3.2L17 8.5"/>
-      </svg>
-    </span>
-    <span class="visually-hidden">Certificate verified.</span>
-    <span>{{ verification_cert.name }} attended {{ verification_cert.title }} on {{ verification_cert.date }}.</span>
-  </p>
-  {% elif code %}
-  <p class="box verification-result verification-result--invalid" role="alert" data-verification-result>
-    <span class="verification-result-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-        <path d="m8 8 8 8M16 8l-8 8"/>
-      </svg>
-    </span>
-    <span class="visually-hidden">Certificate not verified.</span>
-    <span>No certificate has the code {{ code }}. Check the spelling.</span>
-  </p>
-  {% endif %}
 </div>
 
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/landing.js" defer></script>
-<script src="/static/js/modal.js" defer></script>
 {% endblock %}
