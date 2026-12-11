@@ -23,6 +23,9 @@ Keep entries concise and mention relevant tests when applicable.
 - Added a participant Profile page to view and edit a participant's name, sign-in email, and organization.
 - Added a Profile link after Events in the participant navigation.
 - Added a reusable modal preview for actual issued certificate PDFs.
+- Added a participant Profile page to view and edit a participant's name, sign-in email, student/member ID, and organization.
+- Added a Profile link in participant navigation.
+- Added a compact responsive floating HTML certificate-template preview with a blurred backdrop and a single X exit, without a text header; its accessible label clarifies that it is not the issued certificate image.
 - Added tests for participant profile updates and certificate preview/download behavior.
 - Added a downloadable attendee CSV template beside the admin upload control.
 - Added visible labels to event creation and editing fields.
@@ -32,7 +35,7 @@ Keep entries concise and mention relevant tests when applicable.
 - Added an authorized inline PDF preview route for actual issued certificates.
 - Added self-hosted Inter fonts for the UI and generated certificates, including the font license.
 - Added a sticky-header scroll area for event lists exceeding eight rows.
-- Added event search by title, date, and hours, plus All dates, Upcoming, and Past filters.
+- Added event-title-only search, plus All dates, Upcoming, and Past date filters.
 - Added participant search, organization filtering, and a scrollable participant list.
 - Added participant summary cards and an individual add flow that uses the certificate pipeline.
 - Added single-use, expiring password setup links and a login-page request flow for participant accounts.
@@ -101,6 +104,7 @@ Keep entries concise and mention relevant tests when applicable.
 - Matched verification icons to the solid-color reference design.
 - Removed the border from mobile hamburger icons.
 - Sent participant Verify Code navigation to the dashboard's verification form, and linked certificate and public verification actions directly to the result section.
+- Removed the Events link from participant navigation and account footer while keeping the Events module available to admins.
 
 ### Fixed
 
