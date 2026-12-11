@@ -1,6 +1,5 @@
 """Auth routes."""
 
-import sqlite3
 from flask import current_app, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from routes.common import absolute_url, page
@@ -21,7 +20,7 @@ def init(app):
     @app.post("/login")
     def login():
         row = g.db.execute(
-            "SELECT * FROM users WHERE email=?",
+            "SELECT * FROM users WHERE email=? AND active=1",
             (request.form["email"].strip().lower(),),
         ).fetchone()
         if row and check_password_hash(row["password"], request.form["password"]):
@@ -31,34 +30,14 @@ def init(app):
         return redirect("/" if session.get("uid") else "/login")
 
     @app.get("/register")
-    def register_page():
-        return redirect("/") if g.user else page("register")
-
-    @app.post("/register")
-    def register():
-        name, email, pw = (
-            request.form.get(k, "").strip() for k in ("name", "email", "password")
+    def registration_disabled():
+        if g.user:
+            return redirect("/")
+        flash(
+            "Participant accounts are created by seminar organizers. "
+            "If you're already registered, request a password setup link."
         )
-        email = email.lower()
-        if not name or "@" not in email or len(pw) < 8:
-            flash("Enter your name, a valid email and a password of 8+ characters.")
-            return redirect("/" if session.get("uid") else "/register")
-        try:
-            cur = g.db.execute(
-                "INSERT INTO users(name,email,password,role,student_id,college) VALUES(?,?,?,'participant',?,?)",
-                (
-                    name,
-                    email,
-                    generate_password_hash(pw),
-                    request.form.get("student_id", ""),
-                    request.form.get("college", ""),
-                ),
-            )
-            g.db.commit()
-            session["uid"] = cur.lastrowid
-        except sqlite3.IntegrityError:
-            flash("That email already has an account.")
-        return redirect("/" if session.get("uid") else "/register")
+        return redirect("/login")
 
     @app.get("/password-setup")
     def password_setup_page():
@@ -70,7 +49,7 @@ def init(app):
         user = None
         if len(email) <= 254:
             user = g.db.execute(
-                "SELECT id,name,email FROM users WHERE email=? AND role='participant'",
+                "SELECT id,name,email FROM users WHERE email=? AND role='participant' AND active=1",
                 (email,),
             ).fetchone()
         if user and allow_password_setup_email(g.db, user["id"]):

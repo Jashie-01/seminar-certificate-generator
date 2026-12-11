@@ -3,5 +3,15 @@ flowchart LR
   A[Acquire CSV] --> B[Validate]
   B -->|valid| C[Clean]
   B -->|invalid| X[Error log]
-  C --> D[Process codes] --> E[(Store in SQLite)] --> F[Web pages and PDF]
+  C --> D[Process certificate data] --> E[(Store in SQLite)] --> F[Serve: REST API and pages]
 ```
+
+Acquire, Validate, Clean, Process, Store, and Serve are separate `PipelineStage` subclasses. `python -m pipeline.run` runs them in that order and logs records in, records out, errors, status, and elapsed time. Acquire counts CSV data rows, excluding the header, as its input records. The existing `ran_at` field groups stage logs for each run; no database column is needed.
+
+Pipeline and delivery timestamps remain stored in UTC for consistent ordering, but the UI displays them in Philippine time (PHT, UTC+8) using a 12-hour clock with AM/PM.
+
+Serve reads back the certificates stored for the current run and returns their public record fields. The REST API and application pages also serve persisted data. Email delivery runs after the pipeline and is not a pipeline stage.
+
+The admin System Pipeline page shows the latest run in stage order, including status, records in and out, errors, and elapsed time. Older runs appear in a scrollable history with a sticky table header.
+
+The pipeline uses `Participant` and `Certificate` domain objects between Clean, Process, and Store. Invalid input raises a pipeline exception and is logged before the exception is returned to the caller.

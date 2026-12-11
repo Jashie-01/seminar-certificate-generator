@@ -1,39 +1,55 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="box participant-profile" aria-labelledby="profile-heading">
-  <div class="profile-page-heading">
-    <div>
-      <h1 id="profile-heading">Your profile</h1>
-      <p>View and update the details linked to your seminar certificates.</p>
+<div class="participant-profile-stack">
+  <section class="box participant-profile" aria-labelledby="profile-heading">
+    <div class="profile-page-heading">
+      <div>
+        <h1 id="profile-heading">Your profile</h1>
+        <p>View and update the details linked to your seminar certificates.</p>
+      </div>
     </div>
-  </div>
 
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages %}
-      <p class="profile-notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
-    {% endfor %}
-  {% endwith %}
+    <form method="post" action="/profile">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <div class="profile-form-grid">
+        <label class="field-label" for="profile-name">Full name
+          <input id="profile-name" name="name" value="{{ g.user.name }}" maxlength="120" autocomplete="name" required>
+        </label>
+        <label class="field-label" for="profile-email">Email address <small class="profile-field-hint">Used to sign in</small>
+          <input id="profile-email" type="email" name="email" value="{{ g.user.email }}" maxlength="254" autocomplete="email" required>
+        </label>
+        <label class="field-label profile-wide" for="profile-college">College or organization (optional)
+          <input id="profile-college" name="college" value="{{ g.user.college }}" maxlength="160" autocomplete="organization">
+        </label>
+      </div>
+      <div class="profile-form-footer">
+        <small>Member since {{ g.user.created }}</small>
+        <button type="submit">Save changes</button>
+      </div>
+    </form>
+  </section>
 
-  <form method="post" action="/profile">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <div class="profile-form-grid">
-      <label class="field-label" for="profile-name">Full name
-        <input id="profile-name" name="name" value="{{ g.user.name }}" maxlength="120" autocomplete="name" required>
-      </label>
-      <label class="field-label" for="profile-email">Email address <small class="profile-field-hint">Used to sign in</small>
-        <input id="profile-email" type="email" name="email" value="{{ g.user.email }}" maxlength="254" autocomplete="email" required>
-      </label>
-      <label class="field-label" for="profile-student-id">Student or member ID
-        <input id="profile-student-id" name="student_id" value="{{ g.user.student_id }}" maxlength="64">
-      </label>
-      <label class="field-label profile-wide" for="profile-college">College or organization
-        <input id="profile-college" name="college" value="{{ g.user.college }}" maxlength="160" autocomplete="organization">
-      </label>
-    </div>
-    <div class="profile-form-footer">
-      <small>Member since {{ g.user.created }}</small>
-      <button type="submit">Save changes</button>
-    </div>
-  </form>
-</section>
+  <section class="box participant-profile profile-security" aria-labelledby="password-heading">
+    <h2 id="password-heading">Change password</h2>
+    <p>Use your current password to set a new password between 8 and 128 characters.</p>
+    <form method="post" action="/profile/password">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <div class="profile-form-grid">
+        <label class="field-label" for="current-password">Current password
+          <input id="current-password" type="password" name="current_password" autocomplete="current-password" required>
+        </label>
+        <label class="field-label" for="new-password">New password
+          <input id="new-password" type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+        </label>
+        <label class="field-label profile-wide" for="confirm-password">Confirm new password
+          <input id="confirm-password" type="password" name="confirm_password" minlength="8" maxlength="128" autocomplete="new-password" required>
+        </label>
+      </div>
+      <div class="profile-actions">
+        <button type="submit">Change password</button>
+      </div>
+    </form>
+  </section>
+
+</div>
 {% endblock %}

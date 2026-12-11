@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-stack">
+  <section class="box participant-verification-card" aria-labelledby="participant-verify-heading">
+    <h1 id="participant-verify-heading">Verify certificate code</h1>
+    <p>Enter the unique certificate code to check its validity.</p>
+    <form class="verification-form" action="/verify" method="GET">
+      <label for="participant-certificate-code">Certificate code</label>
+      <div class="verification-controls">
+        <input
+          id="participant-certificate-code"
+          type="text"
+          name="code"
+          value="{{ code }}"
+          placeholder="CERT-2026-XXXXXX"
+          required
+        >
+        <button type="submit">Verify</button>
+      </div>
+    </form>
+  </section>
+  {% include "components/verification_result.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/landing.js" defer></script>
+{% endblock %}

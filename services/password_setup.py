@@ -35,6 +35,7 @@ def issue_password_setup_token(con, user_id):
         "INSERT INTO password_setup_tokens(token_hash,user_id,expires_at) VALUES(?,?,?)",
         (token_hash, user_id, int(time.time()) + TOKEN_LIFETIME),
     )
+    con.commit()
     return token
 
 
@@ -45,7 +46,7 @@ def find_password_setup_user(con, token):
     row = con.execute(
         """SELECT t.user_id FROM password_setup_tokens t
         JOIN users u ON u.id=t.user_id
-        WHERE t.token_hash=? AND t.expires_at>? AND u.role='participant'""",
+        WHERE t.token_hash=? AND t.expires_at>? AND u.role='participant' AND u.active=1""",
         (token_hash, int(time.time())),
     ).fetchone()
     return row["user_id"] if row else None
@@ -59,7 +60,7 @@ def consume_password_setup_token(con, token, password_hash):
     row = con.execute(
         """SELECT t.user_id FROM password_setup_tokens t
         JOIN users u ON u.id=t.user_id
-        WHERE t.token_hash=? AND t.expires_at>? AND u.role='participant'""",
+        WHERE t.token_hash=? AND t.expires_at>? AND u.role='participant' AND u.active=1""",
         (token_hash, int(time.time())),
     ).fetchone()
     if not row:

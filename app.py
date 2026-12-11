@@ -5,13 +5,29 @@ from flask import Flask, abort, g, request, session
 from dotenv import load_dotenv
 from db import connect
 from scripts.seed import seed
-from routes import admin, api, auth, participant
+from routes import admin, api, auth, info, participant
+from routes.common import format_philippines_time
 
 load_dotenv()
 
 
 def create_app(db_path="sertipy.db", testing=False):
+    seed_admin_password = os.getenv("SEED_ADMIN_PASSWORD")
+    seed_participant_password = os.getenv("SEED_PARTICIPANT_PASSWORD")
+    if not testing and os.getenv("RENDER") == "true":
+        required = {
+            "SECRET_KEY": os.getenv("SECRET_KEY"),
+            "SEED_ADMIN_PASSWORD": seed_admin_password,
+            "SEED_PARTICIPANT_PASSWORD": seed_participant_password,
+        }
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            raise RuntimeError(
+                "Set required Render environment variables: " + ", ".join(missing)
+            )
+
     app = Flask(__name__)
+    app.add_template_filter(format_philippines_time, "philippines_time")
     app.config.update(
         SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
         TESTING=testing,
@@ -24,15 +40,24 @@ def create_app(db_path="sertipy.db", testing=False):
     )
     con = connect(db_path)
     if not testing:
-        seed(con)
+        seed(
+            con,
+            admin_password=seed_admin_password,
+            participant_password=seed_participant_password,
+        )
     con.close()
 
     @app.before_request
     def load():
         g.db = connect(db_path)
         g.user = g.db.execute(
-            "SELECT * FROM users WHERE id=?", (session.get("uid"),)
+            "SELECT * FROM users WHERE id=? AND active=1", (session.get("uid"),)
         ).fetchone()
+        if session.get("uid") and not g.user:
+            csrf_token = session.get("csrf")
+            session.clear()
+            if csrf_token:
+                session["csrf"] = csrf_token
         session.setdefault("csrf", secrets.token_hex(16))
         if (
             request.method == "POST"
@@ -47,7 +72,7 @@ def create_app(db_path="sertipy.db", testing=False):
         if "db" in g:
             g.db.close()
 
-    for module in (auth, participant, admin, api):
+    for module in (auth, participant, admin, api, info):
         module.init(app)
     return app
 

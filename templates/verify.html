@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% set admin_verify_page = g.user and g.user.role == 'admin' %}
+
+{% block content %}
+<section class="landing-section verify-section" id="verify">
+  <div class="landing-section-inner">
+    {% if not admin_verify_page %}
+    <div class="section-heading">
+      <h2>Verify a certificate</h2>
+      <p>Enter the unique certificate code to check its validity.</p>
+    </div>
+    {% endif %}
+
+    <form class="box verification-form" action="/verify" method="GET">
+      {% if admin_verify_page %}
+      <h2>Verify a certificate</h2>
+      {% endif %}
+      <label for="certificate-code">Certificate code</label>
+      <div class="verification-controls">
+        <input
+          id="certificate-code"
+          type="text"
+          name="code"
+          value="{{ code }}"
+          placeholder="CERT-2026-XXXXXX"
+          required
+        >
+        <button type="submit">Verify</button>
+      </div>
+    </form>
+
+    {% include "components/verification_result.html" %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/landing.js" defer></script>
+{% endblock %}

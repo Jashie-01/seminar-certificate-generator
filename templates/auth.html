@@ -1,28 +1,12 @@
 {% extends "base.html" %}
 
 {% block content %}
-  {% set new = view == 'register' %}
-
-  <form class="box auth" method="post" action="/{{ view }}">
+  <form class="box auth" method="post" action="/login">
     {{ csrf() }}
     <img src="/static/logo.png" alt="">
 
-    <h1>{{ 'Create your account' if new else 'Login your SertiPy account' }}</h1>
-    <p>
-      {{ 'Use the email you give your seminar organizer.' if new else 'Log in to see your certificates.' }}
-    </p>
-
-    {% if new %}
-      <label for="name">Full name</label>
-      <input id="name" name="name" autocomplete="name" placeholder="Juan dela Cruz" required>
-      <small>This is how it can appear on your certificate.</small>
-
-      <label for="sid">Student or member ID (optional)</label>
-      <input id="sid" name="student_id" placeholder="2023-0412">
-
-      <label for="college">College or organization (optional)</label>
-      <input id="college" name="college" autocomplete="organization">
-    {% endif %}
+    <h1>Log in to your SertiPy account</h1>
+    <p>Log in to see your certificates.</p>
 
     <label for="email">Email</label>
     <input id="email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required>
@@ -33,8 +17,7 @@
         id="pw"
         type="password"
         name="password"
-        autocomplete="{{ 'new-password' if new else 'current-password' }}"
-        {% if new %}minlength="8"{% endif %}
+        autocomplete="current-password"
         required
       >
       <button type="button" id="eye" aria-label="Show password" aria-pressed="false">
@@ -46,19 +29,11 @@
       </button>
     </div>
 
-    {% if new %}
-      <small>At least 8 characters.</small>
-    {% endif %}
-
-    <button class="full">{{ 'Create account' if new else 'Log in' }}</button>
+    <button class="full">Log in</button>
 
     <p>
-      {% if new %}
-        Already have an account? <a href="/login">Log in</a>
-      {% else %}
-        New here? <a href="/register">Create an account</a><br>
-        Need to set or reset your password? <a href="/password-setup">Get a setup link</a>
-      {% endif %}
+      Need to set or reset your password?
+      <a href="/password-setup">Get a setup link</a>
     </p>
   </form>
 

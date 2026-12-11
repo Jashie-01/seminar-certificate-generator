@@ -1,4 +1,172 @@
-<div class="side rev"><section class="box scroll"><h2>Delivery log</h2><table><tr><th>Name</th><th>Email</th><th>Code</th><th>Status</th><th>Time (UTC)</th><th>Actions</th></tr>
-    {% for r in logs %}<tr><td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.code }}</td><td><span class="pill {{ 'bad' if r.status=='Failed' else 'ok' }}" title="{{ r.reason }}">{{ r.status }}</span></td><td>{{ r.sent_at }}</td><td><a href="/certificates/{{ r.code }}.pdf">View certificate</a></td></tr>{% endfor %}</table></section>
-    <section class="box"><h2>Resend queue ({{ failed|length }})</h2>{% for r in failed %}<form method="post" action="/resend">{{ csrf() }}<input type="hidden" name="id" value="{{ r.id }}"><b>{{ r.name }}</b><br><small>{{ r.reason }}</small><input type="email" name="email" value="{{ r.email }}"><button class="ghost">Resend</button></form>{% endfor %}
-        {% if failed %}<form method="post" action="/resend">{{ csrf() }}<button>Retry all failures</button></form>{% else %}<p>No failed deliveries.</p>{% endif %}</section></div>
+{% from "components/modal.html" import modal %}
+
+<section class="box delivery-log-card" aria-labelledby="delivery-log-heading">
+  <div class="upload-heading delivery-log-heading">
+    <h2 id="delivery-log-heading">Delivery log</h2>
+    <button type="button" class="ghost modal-trigger"
+            data-modal-open="resend-queue-modal" aria-controls="resend-queue-modal">
+      Resend queue ({{ failed|length }})
+    </button>
+  </div>
+
+  <div class="delivery-log-search">
+    <div class="delivery-log-controls">
+      <input id="delivery-search" type="search"
+             placeholder="Search name, email, certificate code, or seminar"
+             aria-label="Search delivery logs by name, email, certificate code, or seminar"
+             aria-describedby="delivery-search-status">
+      <select id="delivery-status-filter" aria-label="Filter delivery logs by status"
+              aria-describedby="delivery-search-status">
+        <option value="">All statuses</option>
+        <option value="Sent">Sent</option>
+        <option value="Simulated">Simulated</option>
+        <option value="Failed">Failed</option>
+      </select>
+      <select id="delivery-seminar-filter" aria-label="Filter delivery logs by seminar"
+              aria-describedby="delivery-search-status">
+        <option value="">All seminars</option>
+        {% for seminar in seminars %}
+        <option value="{{ seminar.id }}">{{ seminar.title }}</option>
+        {% endfor %}
+      </select>
+      <select id="delivery-date-filter" aria-label="Filter delivery logs by UTC date"
+              aria-describedby="delivery-search-status">
+        <option value="all">All dates</option>
+        <option value="today">Today (UTC)</option>
+        <option value="last_7_days">Last 7 days</option>
+        <option value="last_30_days">Last 30 days</option>
+      </select>
+    </div>
+    <p id="delivery-search-status" class="events-search-status" aria-live="polite">
+      Showing {{ logs|length }} of up to 100 newest delivery records
+    </p>
+  </div>
+
+  <div class="delivery-log-scroll{% if logs|length > 8 %} delivery-log-scrollable{% endif %}"
+       {% if logs|length > 8 %}role="region" tabindex="0" aria-label="Scrollable delivery log"{% endif %}>
+    <table id="delivery-log-table" aria-describedby="delivery-search-status">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Code</th>
+          <th>Seminar</th>
+          <th>Status</th>
+          <th>Time (PHT, UTC+8)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in logs %}
+        <tr data-delivery-row
+            data-search="{{ r.name }} {{ r.email }} {{ r.code }} {{ r.seminar_title or '' }}"
+            data-status="{{ r.status or '' }}"
+            data-seminar-id="{{ r.seminar_id or '' }}"
+            data-sent-at="{{ r.sent_at or '' }}">
+          <td><span class="delivery-log-value" title="{{ r.name }}">{{ r.name }}</span></td>
+          <td><span class="delivery-log-value" title="{{ r.email }}">{{ r.email }}</span></td>
+          <td><span class="delivery-log-value" title="{{ r.code }}">{{ r.code }}</span></td>
+          <td>
+            <span class="delivery-log-value" title="{{ r.seminar_title or 'Unknown seminar' }}">
+              {{ r.seminar_title or 'Unknown seminar' }}
+            </span>
+          </td>
+          <td>
+            <span class="pill {{ 'bad' if r.status == 'Failed' else 'ok' }}"
+                  title="{{ r.reason or '' }}">{{ r.status or 'Unknown' }}</span>
+          </td>
+          <td>{{ r.sent_at|philippines_time }}</td>
+          <td>
+            <div class="delivery-log-actions">
+              <button type="button" class="modal-trigger"
+                      data-modal-open="delivery-details-{{ r.id }}"
+                      aria-controls="delivery-details-{{ r.id }}"
+                      aria-haspopup="dialog"
+                      aria-label="View full delivery details for {{ r.name }}">
+                Details
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr data-no-delivery-results{% if logs %} hidden{% endif %}>
+          <td colspan="7">
+            {% if logs %}No deliveries match your search or filters.{% else %}No delivery records yet.{% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% for r in logs %}
+{% call modal("delivery-details-" ~ r.id, "Delivery details") %}
+<dl class="delivery-details-list">
+  <div><dt>Participant</dt><dd>{{ r.name }}</dd></div>
+  <div><dt>Email</dt><dd>{{ r.email }}</dd></div>
+  <div><dt>Certificate code</dt><dd>{{ r.code }}</dd></div>
+  <div><dt>Seminar</dt><dd>{{ r.seminar_title or 'Unknown seminar' }}</dd></div>
+  <div>
+    <dt>Status</dt>
+    <dd><span class="pill {{ 'bad' if r.status == 'Failed' else 'ok' }}">
+      {{ r.status or 'Unknown' }}
+    </span></dd>
+  </div>
+  <div>
+    <dt>Reason</dt>
+    <dd>{{ r.reason or 'No delivery reason recorded.' }}</dd>
+  </div>
+  <div><dt>Time (PHT, UTC+8)</dt><dd>{{ r.sent_at|philippines_time }}</dd></div>
+</dl>
+<div class="modal-actions delivery-details-actions">
+  {% if r.status == 'Failed' %}
+  <form method="post" action="/resend" class="delivery-modal-resend"
+        onsubmit="return confirm('Resend this certificate email? If the previous attempt was accepted, the recipient may receive a duplicate.');">
+    {{ csrf() }}
+    <input type="hidden" name="id" value="{{ r.id }}">
+    <button type="submit">Resend email</button>
+  </form>
+  {% endif %}
+  <a class="btn delivery-certificate-link"
+     href="/certificates/{{ r.code }}/preview" target="_blank" rel="noopener">
+    View certificate
+  </a>
+</div>
+{% endcall %}
+{% endfor %}
+
+{% call modal("resend-queue-modal", "Resend queue") %}
+<p class="delivery-queue-summary">
+  {{ failed|length }} failed delivery record{{ 's' if failed|length != 1 else '' }} across all history.
+</p>
+<div class="delivery-queue-list{% if failed|length > 6 %} delivery-queue-list-scrollable{% endif %}"
+     {% if failed|length > 6 %}role="region" tabindex="0" aria-label="Scrollable resend queue"{% endif %}>
+  {% if failed %}
+    {% for r in failed %}
+    <div class="delivery-queue-entry">
+      <div class="delivery-queue-info">
+        <strong>{{ r.name }}</strong>
+        <small>{{ r.reason or 'No error details recorded.' }}</small>
+        <span>{{ r.code }} · {{ r.seminar_title or 'Unknown seminar' }}</span>
+      </div>
+      <form method="post" action="/resend" class="delivery-queue-resend">
+        {{ csrf() }}
+        <input type="hidden" name="id" value="{{ r.id }}">
+        <input id="resend-email-{{ r.id }}" type="email" name="email" value="{{ r.email }}"
+               aria-label="Resend email for {{ r.name }}" required>
+        <button class="ghost" type="submit">Resend</button>
+      </form>
+    </div>
+    {% endfor %}
+  {% else %}
+  <p class="delivery-queue-empty">No failed deliveries.</p>
+  {% endif %}
+</div>
+{% if failed %}
+<form method="post" action="/resend" class="delivery-queue-retry-all">
+  {{ csrf() }}
+  <p>Retry all failed deliveries across the full delivery history.</p>
+  <button type="submit">Retry all failures</button>
+</form>
+{% endif %}
+{% endcall %}

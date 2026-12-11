@@ -2,6 +2,7 @@
 
 import csv, io, re, secrets
 from werkzeug.security import generate_password_hash
+from models import Certificate, Participant
 
 
 class PipelineError(Exception):
@@ -12,15 +13,22 @@ class InvalidRowError(PipelineError):
     """A single row is rejected."""
 
 
-class Stage:
+class PipelineStage:
     def __init__(self):
-        self.errors = []
+        self._errors = []
 
-    def run(self, data):
-        raise NotImplementedError
+    @property
+    def errors(self):
+        return self._errors
+
+    def run(self, _data):
+        raise NotImplementedError(
+            f"{type(self).__name__} cannot process {type(_data).__name__}; "
+            "it must implement the run method."
+        )
 
 
-class Acquire(Stage):
+class Acquire(PipelineStage):
     def run(self, text):
         reader = csv.DictReader(io.StringIO(text))
         if not reader.fieldnames or not {"name", "email"} <= set(reader.fieldnames):
@@ -28,7 +36,7 @@ class Acquire(Stage):
         return list(reader)
 
 
-class Validate(Stage):
+class Validate(PipelineStage):
     def check(self, row):
         if not (row.get("name") or "").strip():
             raise InvalidRowError("missing name")
@@ -49,58 +57,107 @@ class Validate(Stage):
         return good
 
 
-class Clean(Stage):
+class Clean(PipelineStage):
     def run(self, rows):
         seen, result = set(), []
         for row in rows:
-            email = row["email"].strip().lower()
-            if email not in seen:
-                seen.add(email)
-                result.append(
-                    {
-                        "name": " ".join(row["name"].split()).title(),
-                        "email": email,
-                        "college": (row.get("organization") or "").strip(),
-                        "student_id": (row.get("student_id") or "").strip(),
-                    }
+            try:
+                participant = Participant(
+                    row.get("name"),
+                    row.get("email"),
+                    row.get("organization") or row.get("college") or "",
                 )
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise InvalidRowError(f"invalid participant row: {exc}") from exc
+            if participant.email_key in seen:
+                continue
+            seen.add(participant.email_key)
+            result.append(participant)
         return result
 
 
-class Process(Stage):
+class Process(PipelineStage):
+    def __init__(self, seminar_id, used_codes=None):
+        super().__init__()
+        self.seminar_id = int(seminar_id)
+        self.used_codes = set(used_codes or ())
+
     def run(self, rows):
-        return [
-            {**r, "code": f"CERT-2026-{secrets.token_hex(3).upper()}"} for r in rows
-        ]
+        certificates = []
+        for participant in rows:
+            if not isinstance(participant, Participant):
+                raise InvalidRowError("Process requires cleaned participant records.")
+            try:
+                certificate = Certificate.issue(
+                    participant,
+                    self.seminar_id,
+                    self.used_codes,
+                )
+            except ValueError as exc:
+                raise PipelineError(str(exc)) from exc
+            certificates.append(certificate)
+        return certificates
 
 
-class Store(Stage):
+class Store(PipelineStage):
     def __init__(self, con, seminar_id):
         super().__init__()
         self.con, self.seminar_id = con, seminar_id
 
-    def run(self, rows):
+    def run(self, certificates):
         saved = []
-        for r in rows:
+        for certificate in certificates:
+            if not isinstance(certificate, Certificate):
+                raise InvalidRowError("Store requires processed certificate records.")
+            record = certificate.to_record()
+            if record["seminar_id"] != self.seminar_id:
+                raise InvalidRowError("Certificate belongs to a different seminar.")
+            participant = record["participant"]
+            name, email, college = participant.to_user_values()
             self.con.execute(
-                "INSERT OR IGNORE INTO users(name,email,password,role,college,student_id) VALUES(?,?,?,'participant',?,?)",
+                "INSERT OR IGNORE INTO users(name,email,password,role,college) VALUES(?,?,?,'participant',?)",
                 (
-                    r["name"],
-                    r["email"],
+                    name,
+                    email,
                     generate_password_hash(
                         secrets.token_hex(16), method="pbkdf2:sha256:1000"
                     ),
-                    r.get("college", ""),
-                    r.get("student_id", ""),
+                    college,
                 ),
             )
             user = self.con.execute(
-                "SELECT id FROM users WHERE email=?", (r["email"],)
+                "SELECT id FROM users WHERE email=?", (email,)
             ).fetchone()
+            if not user:
+                raise PipelineError("Could not find the saved participant.")
             cur = self.con.execute(
                 "INSERT OR IGNORE INTO certificates(code,user_id,seminar_id) VALUES(?,?,?)",
-                (r["code"], user["id"], self.seminar_id),
+                (record["code"], user["id"], record["seminar_id"]),
             )
             if cur.rowcount:
-                saved.append(r)
+                saved.append(certificate)
         return saved
+
+
+class Serve(PipelineStage):
+    def __init__(self, con, seminar_id):
+        super().__init__()
+        self.con, self.seminar_id = con, seminar_id
+
+    def run(self, certificates):
+        served = []
+        for certificate in certificates:
+            row = self.con.execute(
+                """SELECT c.code,u.name,u.email,s.title,s.date,s.hours
+                FROM certificates c
+                JOIN users u ON u.id=c.user_id
+                JOIN seminars s ON s.id=c.seminar_id
+                WHERE c.code=? AND c.seminar_id=?""",
+                (certificate.code, self.seminar_id),
+            ).fetchone()
+            if not row:
+                raise PipelineError(
+                    f"Stored certificate {certificate.code} could not be served."
+                )
+            served.append(dict(row))
+        return served

@@ -7,6 +7,22 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added Participant and Certificate domain models, six logged pipeline stages, and public Architecture and Compare pages.
+- Added API authentication status handling and focused model, stage, API, and pipeline error tests.
+- Added a Render Blueprint and expanded README coverage for architecture, APIs, configuration, sample data, testing, and course topics.
+- Added the team-provided Render URL and a clearly marked suggested contribution split for the three members.
+- Added five supplied screenshot comparisons to the Compare page for key admin, public, and participant screens.
+- Removed the personal branch name from comparison labels and documentation.
+- Kept the Architecture and Compare page headings in normal document flow as standard cards instead of sticky headers.
+- Moved Architecture and Compare links from public headers to the public footer.
+- Removed the admin footer tagline and increased footer link contrast and visibility.
+- Added admin profile editing and participant password change controls.
+- Added dedicated participant certificate and Verify Code pages, with recent certificate links on the dashboard.
+- Added separate Render seed passwords for sample admin and participant accounts, and documented free-tier data persistence limits.
+- Added an admin pipeline diagram and grouped stage results, with older runs in a scrollable history.
+- Added a participant Profile page to view and edit a participant's name, sign-in email, and organization.
+- Added a Profile link after Events in the participant navigation.
+- Added a reusable modal preview for actual issued certificate PDFs.
 - Added a participant Profile page to view and edit a participant's name, sign-in email, student/member ID, and organization.
 - Added a Profile link in participant navigation.
 - Added a compact responsive floating HTML certificate-template preview with a blurred backdrop and a single X exit, without a text header; its accessible label clarifies that it is not the issued certificate image.
@@ -14,6 +30,9 @@ Keep entries concise and mention relevant tests when applicable.
 - Added a downloadable attendee CSV template beside the admin upload control.
 - Added visible labels to event creation and editing fields.
 - Added a reusable modal for editing events and participants.
+- Added an original blue-and-gold geometric design to generated certificates and the participant preview.
+- Added live delivery-log search and filters, plus a modal for all failed deliveries.
+- Added an authorized inline PDF preview route for actual issued certificates.
 - Added self-hosted Inter fonts for the UI and generated certificates, including the font license.
 - Added a sticky-header scroll area for event lists exceeding eight rows.
 - Added event-title-only search, plus All dates, Upcoming, and Past date filters.
@@ -23,9 +42,37 @@ Keep entries concise and mention relevant tests when applicable.
 - Added inline certificate verification feedback on the participant dashboard, showing valid or invalid results without leaving the page.
 - Added a mobile hamburger menu with full-width, left-aligned participant navigation, replacing the identity line on small screens.
 - Added a shared display for flashed success and validation messages.
+- Added participant password setup instructions and a setup-page link to certificate emails.
 
 ### Changed
 
+- Changed certificate PDF filenames to use a sanitized seminar title.
+- Changed certificate previews from an HTML mockup to the actual generated PDF in the reusable modal, with page-fit zoom and background scroll locking.
+- Shortened the printed certificate footer to show the code and QR verification instruction; retained a manual-code fallback if QR generation fails.
+- Improved mobile certificate card spacing and wrapping, kept dashboard actions on one row, and aligned the profile Save changes button with Change password.
+- Simplified logged-in participant footers to show only the copyright notice.
+- Styled the public-header Log in link as a gold primary button.
+- Renamed the admin navigation item “Events & Templates” to “Events”.
+- Added a collapsible hamburger menu for admin navigation on mobile.
+- Changed batch generation progress to fill left-to-right and complete only after the server responds.
+- Kept a single shared profile update notice instead of rendering a duplicate notice inside the profile card.
+- Added the landing-page hamburger navigation to the public Home and Verify pages on mobile.
+- Balanced the top and bottom spacing around the landing-page contact card.
+- Moved public certificate verification off the landing page to its own `/verify` page, keeping the existing design and direct QR-code links.
+- Display pipeline and delivery timestamps in Philippine time with a 12-hour AM/PM format while retaining UTC storage.
+- Count CSV data rows as Acquire inputs and document Serve as the REST API and pages, without adding a pipeline stage or database column.
+- Moved the admin verification heading into its form card, removed the page description, and right-aligned Verify.
+- Applied compact circular verification result icons to the admin verification page.
+- Refined certificates with larger typography and logo, borderless accents, a lower-left QR, and an underline below the participant name.
+- Stacked the batch generator's upload, seminar setup, and generation steps vertically with clear readiness states.
+- Kept delivery history and the resend queue on the dedicated Delivery Logs page instead of repeating them in Batch Generator.
+- Reworked Delivery Logs into a full-width searchable table with status, seminar, and UTC date filters.
+- Truncated long delivery-log values and added per-record detail modals.
+- Opened Delivery Log certificate previews in a new tab while preserving the existing download behavior.
+- Completely removed Student ID from the app and database; legacy CSV columns are ignored.
+- Limited event text search to event titles; date and hours remain available in their respective columns and the date filter.
+- Made the sample certificate PDF preview use the currently edited wording before it is saved.
+- Added per-seminar signatory names and titles, with one- or two-person certificate layouts.
 - Reworked the public landing page to match the mockup.
 - Reframed the public landing page for seminar participants.
 - Applied the landing-page visual shell to all non-admin pages while preserving the admin layout.
@@ -41,6 +88,16 @@ Keep entries concise and mention relevant tests when applicable.
 - Kept event and participant Edit/Delete actions in a single row.
 - Expanded event search controls to the table width.
 - Right-aligned the admin event form's Save event button.
+- Render certificate verification results within the landing page after submitting a code.
+- Submit certificate verification without reloading or changing the user's scroll position.
+- Place the Verify button beside the certificate code input.
+- Show circular check and X icons for valid and invalid certificate results.
+- Match verification icons to the solid-color reference design.
+- Replace the participant identity line with a mobile hamburger menu for participant navigation.
+- Remove the border from mobile hamburger icons.
+- Style the participant mobile menu as a full-width, left-aligned dropdown.
+- Keep authenticated participants on their dashboard when verifying certificates; send logged-out visitors to public verification.
+- Preserve the dashboard scroll position when an authenticated participant submits a certificate code.
 - Moved the participant CSV upload link into a button at the top-right of the card.
 - Prevented participant table values from wrapping by truncating overflow with ellipses.
 - Placed the Verify button beside the certificate code input.
@@ -51,13 +108,16 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Fixed
 
-- Made certificate PDF links download in the browser and replaced the PDF viewer with a floating HTML template matched to the generated landscape certificate.
+- Fixed UTF-8 bytes handling and made participant verification-card tests class-order independent.
+- Made certificate PDF links download in the browser with a sanitized seminar-based filename.
 - Made the signed-in user's name and role visible in the light header.
 
 ### Removed
 
+- Removed participant self-deactivation from the profile page and its route.
+- Removed public self-registration; old `/register` links redirect to login and explain that organizers create participant accounts.
 - Removed the hero and About-section badges and extra statistics from the public landing page.
 - Removed course and internal system details from public-facing landing page copy.
 - Removed the visible label above event search while retaining its accessible name.
-- Removed the shared footer from login and registration pages.
+- Removed the shared footer from the login page.
 - Removed the standalone certificate verification template.

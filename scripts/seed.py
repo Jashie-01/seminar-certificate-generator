@@ -1,23 +1,37 @@
 """Sample data (made-up). Run: python -m scripts.seed"""
 
+import os
 from werkzeug.security import generate_password_hash
 from db import connect
 
 PASSWORD = "Test1234!"  # test accounts only
 
 
-def seed(con):
+def seed(con, admin_password=None, participant_password=None):
     if con.execute("SELECT 1 FROM users").fetchone():
         return
-    hashed = generate_password_hash(PASSWORD)
-    for role in ("admin", "participant"):
+    if os.getenv("RENDER") == "true":
+        admin_password = admin_password or os.getenv("SEED_ADMIN_PASSWORD")
+        participant_password = (
+            participant_password or os.getenv("SEED_PARTICIPANT_PASSWORD")
+        )
+        if not admin_password or not participant_password:
+            raise RuntimeError(
+                "Set SEED_ADMIN_PASSWORD and SEED_PARTICIPANT_PASSWORD on Render."
+            )
+    passwords = {
+        "admin": admin_password or PASSWORD,
+        "participant": participant_password or PASSWORD,
+    }
+    for role, password in passwords.items():
+        hashed = generate_password_hash(password)
         for i in range(1, 21):
             con.execute(
                 "INSERT INTO users(name,email,password,role) VALUES(?,?,?,?)",
                 (f"Sample {role.title()} {i}", f"{role}{i}@example.com", hashed, role),
             )
     con.execute(
-        "UPDATE users SET name='Juan dela Cruz', student_id='2023-0412', "
+        "UPDATE users SET name='Juan dela Cruz', "
         "college='College of Information and Communications Technology' WHERE id=21"
     )
     for i in range(1, 21):
@@ -38,12 +52,14 @@ def seed(con):
                 "Connection timed out" if failed else "",
             ),
         )
-        con.execute(
-            "INSERT INTO pipeline_runs(stage,records_in,records_out,errors,seconds,status) "
-            "VALUES('Seed',1,1,'',0,'done')"
-        )
     con.commit()
 
 
 if __name__ == "__main__":
-    seed(connect("certitrack.db"))
+    con = connect("sertipy.db")
+    seed(
+        con,
+        admin_password=os.getenv("SEED_ADMIN_PASSWORD"),
+        participant_password=os.getenv("SEED_PARTICIPANT_PASSWORD"),
+    )
+    con.close()

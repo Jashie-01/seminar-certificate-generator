@@ -5,40 +5,49 @@ import re
 import sqlite3
 from datetime import date
 from flask import Response, abort, flash, g, redirect, request, url_for
-from services.certificate import fill, make_pdf
+from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
+from services.certificate import make_pdf, signatories_from_record
 from routes.common import CERTS, q, page
 
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
+
+def certificate_filename(title):
+    safe_title = secure_filename(str(title or "")).strip("._-")
+    return f"{safe_title or 'seminar'}.pdf"
+
+
 def init(app):
+    def certificates_for_user(user_id):
+        certs = []
+        for row in q(CERTS + " WHERE u.id=? ORDER BY s.date DESC", user_id):
+            cert = dict(row)
+            cert["download_filename"] = certificate_filename(cert["title"])
+            certs.append(cert)
+        return certs
+
     @app.route("/")
     def home():
         if not g.user:
             return page("landing")
         if g.user["role"] == "admin":
             return redirect("/admin/generator")
-        certs = []
-        for row in q(CERTS + " WHERE u.id=? ORDER BY s.date DESC", g.user["id"]):
-            cert = dict(row)
-            cert["preview_text"] = fill(
-                cert["template"] or "for attending {event_title} on {event_date}",
-                {
-                    "participant_name": cert["name"],
-                    "email": cert["email"],
-                    "event_title": cert["title"],
-                    "event_date": cert["date"],
-                    "certificate_code": cert["code"],
-                },
-            )
-            cert["verify_url"] = url_for("verify", code=cert["code"], _external=True)
-            certs.append(cert)
+        certs = certificates_for_user(g.user["id"])
         return page(
             "dashboard",
             certs=certs,
+            recent_certs=certs[:3],
             hours=sum(c["hours"] for c in certs),
-            org_name=os.getenv("ORG_NAME") or "Pangasinan State University",
-            signatory=os.getenv("SIGNATORY") or "Seminar Organizer",
         )
+
+    @app.get("/certificates")
+    def my_certificates():
+        if not g.user:
+            return redirect("/login")
+        if g.user["role"] != "participant":
+            abort(403)
+        return page("certificates", certs=certificates_for_user(g.user["id"]))
 
     @app.route("/profile", methods=["GET", "POST"])
     def profile():
@@ -47,20 +56,19 @@ def init(app):
         if g.user["role"] != "participant":
             abort(403)
         if request.method == "POST":
-            name, email, student_id, college = (
+            name, email, college = (
                 request.form.get(key, "").strip()
-                for key in ("name", "email", "student_id", "college")
+                for key in ("name", "email", "college")
             )
             email = email.lower()
             if (not name or len(name) > 120 or len(email) > 254
-                    or not EMAIL_PATTERN.fullmatch(email) or len(student_id) > 64
-                    or len(college) > 160):
+                    or not EMAIL_PATTERN.fullmatch(email) or len(college) > 160):
                 flash("Enter a name and valid email. Keep your details within the field limits.", "error")
                 return redirect("/profile")
             try:
                 g.db.execute(
-                    "UPDATE users SET name=?,email=?,student_id=?,college=? WHERE id=?",
-                    (name, email, student_id, college, g.user["id"]),
+                    "UPDATE users SET name=?,email=?,college=? WHERE id=?",
+                    (name, email, college, g.user["id"]),
                 )
                 g.db.commit()
             except sqlite3.IntegrityError:
@@ -71,18 +79,41 @@ def init(app):
             return redirect("/profile")
         return page("profile")
 
-    @app.route("/events")
-    def events():
-        return page("events", seminars=q("SELECT * FROM seminars ORDER BY date DESC"))
+    @app.post("/profile/password")
+    def change_password():
+        if not g.user:
+            return redirect("/login")
+        if g.user["role"] != "participant":
+            abort(403)
+        current_password = request.form.get("current_password", "")
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        if not check_password_hash(g.user["password"], current_password):
+            flash("Your current password is incorrect.", "error")
+            return redirect("/profile")
+        if not 8 <= len(password) <= 128:
+            flash("Choose a password between 8 and 128 characters.", "error")
+            return redirect("/profile")
+        if password != confirm_password:
+            flash("The new passwords do not match.", "error")
+            return redirect("/profile")
+        g.db.execute(
+            "UPDATE users SET password=? WHERE id=?",
+            (generate_password_hash(password), g.user["id"]),
+        )
+        g.db.commit()
+        flash("Your password has been changed.", "success")
+        return redirect("/profile")
 
     @app.route("/verify")
     def verify():
         code = request.args.get("code", "").strip().upper()
         cert = g.db.execute(CERTS + " WHERE c.code=?", (code,)).fetchone()
-        return page("landing", code=code, cert=cert)
+        if g.user and g.user["role"] == "participant":
+            return page("participant_verify", code=code, cert=cert)
+        return page("verify", code=code, cert=cert)
 
-    @app.route("/certificates/<code>.pdf")
-    def download(code):
+    def certificate_response(code, disposition):
         cert = g.db.execute(CERTS + " WHERE c.code=?", (code,)).fetchone()
         if not cert:
             abort(404)
@@ -100,8 +131,19 @@ def init(app):
                 link,
                 cert["template"],
                 cert["email"],
+                signatories=signatories_from_record(cert),
             ),
             mimetype="application/pdf",
         )
-        response.headers["Content-Disposition"] = 'attachment; filename="sertipy-certificate.pdf"'
+        response.headers["Content-Disposition"] = (
+            f'{disposition}; filename="{certificate_filename(cert["title"])}"'
+        )
         return response
+
+    @app.route("/certificates/<code>.pdf")
+    def download(code):
+        return certificate_response(code, "attachment")
+
+    @app.route("/certificates/<code>/preview")
+    def certificate_preview(code):
+        return certificate_response(code, "inline")

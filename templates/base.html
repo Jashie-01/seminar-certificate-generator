@@ -2,8 +2,8 @@
 {% set adm = g.user and g.user.role == 'admin' %}
 {% set participant_links = [
   ('/', 'Dashboard'),
-  ('/#certs', 'My Certificates'),
-  ('/#verify', 'Verify Code'),
+  ('/certificates', 'My Certificates'),
+  ('/verify', 'Verify Code'),
   ('/profile', 'Profile')
 ] %}
 <!doctype html>
@@ -11,7 +11,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SertiPy</title>
+    <title>{% block title %}SertiPy{% endblock %}</title>
     <link rel="icon" type="image/png" href="/static/logo.png">
     <link rel="stylesheet" href="/static/style.css">
     {% if not adm %}
@@ -25,7 +25,7 @@
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     {% endmacro %}
 
-    <header>
+    <header{% if not g.user and view != 'landing' %} class="public-header"{% endif %}>
       <a class="brand" href="/">
         <img src="/static/logo.png" alt="">
         <span class="brand-name">SertiPy</span>
@@ -62,8 +62,8 @@
       <nav id="landing-nav" class="landing-nav" aria-label="Main navigation">
         <a href="#how-it-works">How it works</a>
         <a href="#about">About</a>
-        <a href="#verify">Verify</a>
         <a href="#contact">Contact</a>
+        <a href="/verify">Verify a certificate</a>
       </nav>
 
       <div class="links landing-actions">
@@ -76,45 +76,73 @@
 
         <a class="btn login-link" href="/login">Log in</a>
 
-        <a class="btn signup-link" href="/register">
-          <span class="signup-long">Create account</span>
-          <span class="signup-short">Sign up</span>
-        </a>
       </div>
 
       {% else %}
-      <nav class="landing-nav public-nav" aria-label="Main navigation">
+      <nav id="landing-nav" class="landing-nav public-nav" aria-label="Main navigation">
         <a href="/">Home</a>
-        <a href="/#verify">Verify a certificate</a>
+        <a href="/verify">Verify a certificate</a>
       </nav>
 
       <div class="links landing-actions">
+        <button type="button" class="landing-menu-toggle" id="landing-menu-toggle"
+                aria-label="Toggle navigation" aria-controls="landing-nav" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
         <a class="btn login-link" href="/login">Log in</a>
-        <a class="btn signup-link" href="/register">
-          <span class="signup-long">Create account</span>
-          <span class="signup-short">Sign up</span>
-        </a>
       </div>
       {% endif %}
     </header>
 
     {% if g.user %}
-    <nav {% if not adm %}class="participant-nav" aria-label="Participant navigation"{% endif %}>
-      {% set links = [
-        ('/admin/events', 'Events & Templates'),
+    {% set links = [
+        ('/admin/events', 'Events'),
         ('/admin/participants', 'Participants'),
         ('/admin/generator', 'Batch Generator'),
         ('/admin/logs', 'Delivery Logs'),
         ('/verify', 'Verification Lookup'),
-        ('/admin/pipeline', 'System Pipeline')
+        ('/admin/pipeline', 'System Pipeline'),
+        ('/admin/profile', 'Profile')
         ] if adm else participant_links %}
 
+    {% if adm %}
+    <nav class="admin-nav" aria-label="Admin navigation">
+      <div class="admin-nav-desktop">
+      {% for url, label in links %}
+      <a href="{{ url }}" {% if url == request.path %}class="on"{% endif %}>
+        {{ label }}
+      </a>
+      {% endfor %}
+      </div>
+
+      <details class="admin-nav-mobile">
+        <summary aria-controls="admin-nav-mobile-links">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          <span>Menu</span>
+        </summary>
+        <div class="admin-nav-mobile-links" id="admin-nav-mobile-links">
+          {% for url, label in links %}
+          <a href="{{ url }}" {% if url == request.path %}class="on"{% endif %}>
+            {{ label }}
+          </a>
+          {% endfor %}
+        </div>
+      </details>
+    </nav>
+
+    {% else %}
+    <nav class="participant-nav" aria-label="Participant navigation">
       {% for url, label in links %}
       <a href="{{ url }}" {% if url == request.path %}class="on"{% endif %}>
         {{ label }}
       </a>
       {% endfor %}
     </nav>
+    {% endif %}
     {% endif %}
 
     {% block hero %}{% endblock %}
@@ -132,9 +160,16 @@
 
     {% block footer %}
     {% if adm %}
-    <footer>SertiPy · Free seminar certificates</footer>
+    <footer>
+      SertiPy ·
+      <a href="/architecture">Architecture</a> ·
+      <a href="/compare">Compare</a>
+    </footer>
 
-    {% elif view not in ('login', 'register') %}
+    {% elif g.user %}
+    <footer class="participant-footer">© 2026 SertiPy. All rights reserved.</footer>
+
+    {% elif view != 'login' %}
     <footer class="landing-footer">
       <div class="landing-section-inner">
         <div class="footer-grid">
@@ -148,27 +183,16 @@
 
           <div class="footer-links">
             <h2>Explore</h2>
-
-            {% if g.user %}
-            <a href="/">My dashboard</a>
-            {% else %}
             <a href="{{ '#how-it-works' if view == 'landing' else '/#how-it-works' }}">How it works</a>
             <a href="{{ '#about' if view == 'landing' else '/#about' }}">About SertiPy</a>
-            {% endif %}
-
-            <a href="{{ '#verify' if view == 'landing' else '/#verify' }}">Verify a certificate</a>
+            <a href="/verify">Verify a certificate</a>
+            <a href="/architecture">Architecture</a>
+            <a href="/compare">Compare</a>
           </div>
 
           <div class="footer-links">
             <h2>Account</h2>
-
-            {% if g.user %}
-            <a href="/">Your account</a>
-            {% else %}
-            <a href="/register">Create an account</a>
             <a href="/login">Log in</a>
-            {% endif %}
-
             <a href="mailto:{{ config.CONTACT_EMAIL }}">Contact support</a>
           </div>
 
@@ -179,6 +203,7 @@
         </div>
       </div>
     </footer>
+
     {% endif %}
     {% endblock %}
 

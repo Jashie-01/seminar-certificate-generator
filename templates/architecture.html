@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Architecture | SertiPy{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="/static/project.css">
+{% endblock %}
+
+{% block content %}
+<section class="project-page">
+  <header class="project-heading">
+    <p class="project-eyebrow">System design</p>
+    <h1>SertiPy architecture</h1>
+    <p>Flask routes connect the participant and organizer interfaces to the certificate pipeline, domain models, database, and external services.</p>
+  </header>
+
+  <section class="project-panel" aria-labelledby="architecture-flow-heading">
+    <h2 id="architecture-flow-heading">Request and data flow</h2>
+    <div class="architecture-flow">
+      <article class="architecture-node">
+        <span class="architecture-label">Presentation</span>
+        <h3>Browser</h3>
+        <p>Plain HTML templates, responsive CSS, and small JavaScript interactions.</p>
+      </article>
+      <div class="architecture-arrow" aria-hidden="true">→</div>
+      <article class="architecture-node">
+        <span class="architecture-label">Application</span>
+        <h3>Flask routes</h3>
+        <p>Admin, participant, authentication, public verification, and seminar API routes validate requests.</p>
+      </article>
+      <div class="architecture-arrow" aria-hidden="true">→</div>
+      <article class="architecture-node">
+        <span class="architecture-label">Processing</span>
+        <h3>Certificate pipeline</h3>
+        <p>Acquire → Validate → Clean → Process → Store → Serve.</p>
+      </article>
+    </div>
+    <div class="architecture-flow architecture-flow-secondary">
+      <article class="architecture-node">
+        <span class="architecture-label">Domain</span>
+        <h3>Participant and Certificate</h3>
+        <p>Model normalized participant data and issue unique certificate codes.</p>
+      </article>
+      <div class="architecture-arrow" aria-hidden="true">↕</div>
+      <article class="architecture-node">
+        <span class="architecture-label">Persistence</span>
+        <h3>SQLite</h3>
+        <p>Stores accounts, seminars, certificates, deliveries, password setup tokens, and pipeline stage logs.</p>
+      </article>
+      <div class="architecture-arrow" aria-hidden="true">↕</div>
+      <article class="architecture-node">
+        <span class="architecture-label">Integrations</span>
+        <h3>External HTTP services</h3>
+        <p>Brevo sends email and goQR provides certificate QR images. Tests mock both services.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="project-panel architecture-notes" aria-labelledby="architecture-boundaries-heading">
+    <h2 id="architecture-boundaries-heading">Deployment boundaries</h2>
+    <ul>
+      <li>Flask serves the web pages and JSON seminar API from the same application.</li>
+      <li>SQLite is suitable for the Render free-tier demo, but its filesystem is ephemeral and data may be lost after a restart or redeploy.</li>
+      <li>Seminars are free. The application does not collect payments.</li>
+      <li>Email uses Brevo's HTTP API rather than SMTP, and QR generation uses goQR.</li>
+    </ul>
+  </section>
+</section>
+{% endblock %}

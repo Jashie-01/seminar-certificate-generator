@@ -2,12 +2,14 @@
 
 import base64, os
 import requests
-from services.certificate import make_pdf
+from services.certificate import make_pdf, signatories_from_record
 
 
 def deliver(con, cert_id, sandbox, base_url):
     c = con.execute(
-        """SELECT c.code,u.name,u.email,s.title,s.date,s.template FROM certificates c
+        """SELECT c.code,u.name,u.email,s.title,s.date,s.template,
+        s.signatory1_name,s.signatory1_title,s.signatory2_name,s.signatory2_title
+        FROM certificates c
         JOIN users u ON u.id=c.user_id JOIN seminars s ON s.id=c.seminar_id WHERE c.id=?""",
         (cert_id,),
     ).fetchone()
@@ -24,7 +26,9 @@ def deliver(con, cert_id, sandbox, base_url):
                 f"{base_url}verify?code={c['code']}",
                 c["template"],
                 c["email"],
+                signatories=signatories_from_record(c),
             )
+            site_url = base_url.rstrip("/")
             requests.post(
                 "https://api.brevo.com/v3/smtp/email",
                 timeout=10,
@@ -33,7 +37,16 @@ def deliver(con, cert_id, sandbox, base_url):
                     "sender": {"email": os.getenv("SENDER_EMAIL"), "name": "SertiPy"},
                     "to": [{"email": c["email"]}],
                     "subject": f"Your certificate: {c['title']}",
-                    "textContent": f"Hi {c['name']}, your certificate is attached.",
+                    "textContent": (
+                        f"Hi {c['name']}, your certificate is attached.\n\n"
+                        "Your participant account is ready. To set or reset your "
+                        "password and view your certificates, visit:\n"
+                        f"{site_url}/password-setup\n"
+                        "Enter this email address to receive a secure, one-time "
+                        "password setup link. It expires in 24 hours.\n\n"
+                        "If you already have a password, log in here:\n"
+                        f"{site_url}/login"
+                    ),
                     "attachment": [
                         {
                             "name": f"{c['code']}.pdf",

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}AI draft vs. engineered version | SertiPy{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="/static/project.css">
+{% endblock %}
+
+{% block content %}
+<section class="project-page">
+  <header class="project-heading">
+    <p class="project-eyebrow">Engineering comparison</p>
+    <h1>AI draft vs. engineered SertiPy</h1>
+    <p>The <code>ai-slop</code> branch preserves the earlier draft. This branch adds course-focused structure and stronger validation while keeping seminars free.</p>
+  </header>
+
+  <section class="project-panel comparison-panel" aria-labelledby="comparison-heading">
+    <h2 id="comparison-heading">What changed</h2>
+    <div class="comparison-table-wrap">
+      <table class="comparison-table">
+        <thead>
+          <tr><th scope="col">Area</th><th scope="col">AI draft</th><th scope="col">Engineered version</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Pipeline design</th>
+            <td>Five stages using a generic <code>Stage</code> base class.</td>
+            <td>Six <code>PipelineStage</code> subclasses, including the logged <code>Serve</code> stage.</td>
+          </tr>
+          <tr>
+            <th scope="row">Domain model</th>
+            <td>Rows move through the pipeline as dictionaries.</td>
+            <td><code>Participant</code> and <code>Certificate</code> objects carry normalized identity and code behavior.</td>
+          </tr>
+          <tr>
+            <th scope="row">Data handling</th>
+            <td>Contains legacy student-ID fields in the pipeline.</td>
+            <td>Student ID is excluded; input is validated and normalized before storage.</td>
+          </tr>
+          <tr>
+            <th scope="row">Pipeline error logging</th>
+            <td>Logs expected pipeline exceptions.</td>
+            <td>Logs a failed stage and re-raises unexpected errors rather than hiding them.</td>
+          </tr>
+          <tr>
+            <th scope="row">Test suite</th>
+            <td>11 test methods in the branch.</td>
+            <td>Expanded stage, domain-model, API, and application cases, including positive, negative, and boundary cases by stage.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="project-panel comparison-evidence" aria-labelledby="evidence-heading">
+    <h2 id="evidence-heading">Screenshot evidence</h2>
+    <p>These supplied screenshots show the earlier AI draft beside the engineered version across five key pages.</p>
+
+    <section class="comparison-example" aria-labelledby="batch-generator-comparison">
+      <h3 id="batch-generator-comparison">Batch generator</h3>
+      <div class="comparison-captures">
+        <figure class="comparison-capture">
+          <figcaption>AI draft (<code>ai-slop</code>)</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/batch-generator-ai-draft.png">
+            <img src="/static/comparisons/batch-generator-ai-draft.png" alt="AI draft batch generator with attendee upload and certificate template side by side" loading="lazy">
+          </a>
+        </figure>
+        <figure class="comparison-capture">
+          <figcaption>Engineered version</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/batch-generator-engineered.png">
+            <img src="/static/comparisons/batch-generator-engineered.png" alt="Engineered batch generator with numbered upload and certificate setup steps" loading="lazy">
+          </a>
+        </figure>
+      </div>
+    </section>
+
+    <section class="comparison-example" aria-labelledby="delivery-log-comparison">
+      <h3 id="delivery-log-comparison">Delivery log</h3>
+      <div class="comparison-captures">
+        <figure class="comparison-capture">
+          <figcaption>AI draft (<code>ai-slop</code>)</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/delivery-log-ai-draft.png">
+            <img src="/static/comparisons/delivery-log-ai-draft.png" alt="AI draft delivery log with a separate resend queue panel" loading="lazy">
+          </a>
+        </figure>
+        <figure class="comparison-capture">
+          <figcaption>Engineered version</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/delivery-log-engineered.png">
+            <img src="/static/comparisons/delivery-log-engineered.png" alt="Engineered delivery log with search, status, seminar, and date filters" loading="lazy">
+          </a>
+        </figure>
+      </div>
+    </section>
+
+    <section class="comparison-example" aria-labelledby="landing-page-comparison">
+      <h3 id="landing-page-comparison">Landing page</h3>
+      <div class="comparison-captures">
+        <figure class="comparison-capture">
+          <figcaption>AI draft (<code>ai-slop</code>)</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/landing-page-ai-draft.png">
+            <img src="/static/comparisons/landing-page-ai-draft.png" alt="AI draft SertiPy landing page with a blue hero and medal illustration" loading="lazy">
+          </a>
+        </figure>
+        <figure class="comparison-capture">
+          <figcaption>Engineered version</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/landing-page-engineered.png">
+            <img src="/static/comparisons/landing-page-engineered.png" alt="Engineered SertiPy landing page with a light hero, navigation, and certificate actions" loading="lazy">
+          </a>
+        </figure>
+      </div>
+    </section>
+
+    <section class="comparison-example" aria-labelledby="verification-comparison">
+      <h3 id="verification-comparison">Certificate verification</h3>
+      <div class="comparison-captures">
+        <figure class="comparison-capture">
+          <figcaption>AI draft (<code>ai-slop</code>)</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/certificate-verification-ai-draft.png">
+            <img src="/static/comparisons/certificate-verification-ai-draft.png" alt="AI draft certificate verification form in a compact page layout" loading="lazy">
+          </a>
+        </figure>
+        <figure class="comparison-capture">
+          <figcaption>Engineered version</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/certificate-verification-engineered.png">
+            <img src="/static/comparisons/certificate-verification-engineered.png" alt="Engineered certificate verification page with heading, description, form card, and footer" loading="lazy">
+          </a>
+        </figure>
+      </div>
+    </section>
+
+    <section class="comparison-example" aria-labelledby="participant-dashboard-comparison">
+      <h3 id="participant-dashboard-comparison">Participant dashboard</h3>
+      <div class="comparison-captures">
+        <figure class="comparison-capture">
+          <figcaption>AI draft (<code>ai-slop</code>)</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/participant-dashboard-ai-draft.png">
+            <img src="/static/comparisons/participant-dashboard-ai-draft.png" alt="AI draft participant dashboard with profile, verification form, and earned certificate list" loading="lazy">
+          </a>
+        </figure>
+        <figure class="comparison-capture">
+          <figcaption>Engineered version</figcaption>
+          <a class="comparison-image-link" href="/static/comparisons/participant-dashboard-engineered.png">
+            <img src="/static/comparisons/participant-dashboard-engineered.png" alt="Engineered participant dashboard with a summary card and recent certificates" loading="lazy">
+          </a>
+        </figure>
+      </div>
+    </section>
+
+  </section>
+</section>
+{% endblock %}
