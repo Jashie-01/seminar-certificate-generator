@@ -80,6 +80,49 @@ class WebTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(set(missing.get_json()), {"error"})
 
+    def test_certificate_api_is_public_and_participant_api_is_admin_only(self):
+        certificates = self.client.get("/api/certificates")
+        self.assertEqual(certificates.status_code, 401)
+        self.assertEqual(set(certificates.get_json()), {"error"})
+
+        certificate = self.client.get("/api/certificates/CERT-2026-SAMPLE01")
+        self.assertEqual(certificate.status_code, 200)
+        self.assertEqual(certificate.get_json()["name"], "Juan dela Cruz")
+        self.assertEqual(
+            set(certificate.get_json()),
+            {"code", "name", "title", "date", "hours"},
+        )
+
+        missing = self.client.get("/api/certificates/NOT-A-CERTIFICATE")
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(set(missing.get_json()), {"error"})
+
+        anonymous = self.client.get("/api/participants")
+        self.assertEqual(anonymous.status_code, 401)
+        self.assertEqual(set(anonymous.get_json()), {"error"})
+
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        forbidden = self.client.get("/api/participants")
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertEqual(set(forbidden.get_json()), {"error"})
+        forbidden_certificates = self.client.get("/api/certificates")
+        self.assertEqual(forbidden_certificates.status_code, 403)
+        self.assertEqual(set(forbidden_certificates.get_json()), {"error"})
+
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        certificates = self.client.get("/api/certificates")
+        self.assertEqual(certificates.status_code, 200)
+        self.assertGreaterEqual(len(certificates.get_json()), 20)
+        participants = self.client.get("/api/participants")
+        self.assertEqual(participants.status_code, 200)
+        self.assertGreaterEqual(len(participants.get_json()), 20)
+
     def test_api_rejects_non_admin_writes(self):
         self.client.post(
             "/login",

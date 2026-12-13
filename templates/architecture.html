@@ -55,6 +55,26 @@
     </div>
   </section>
 
+  <section class="project-panel" aria-labelledby="architecture-layers-heading">
+    <h2 id="architecture-layers-heading">Layered architecture and connections</h2>
+    <ol class="architecture-layers">
+      <li><div><h3>Users</h3><p>Administrators, participants, and public certificate viewers.</p></div><p class="layer-connection">HTTPS pages and JSON requests</p></li>
+      <li><div><h3>Hosting and delivery</h3><p>Render runs Gunicorn and Flask. The current service is on an earlier deployed revision; this workspace still needs a deploy.</p></div><p class="layer-connection">HTML, CSS, JavaScript, and JSON</p></li>
+      <li><div><h3>Frontend</h3><p>Flask templates, responsive CSS, small JavaScript interactions, and self-hosted Inter fonts.</p></div><p class="layer-connection">HTTP requests to Flask routes</p></li>
+      <li><div><h3>Backend</h3><p><code>app.py</code>, route modules, pipeline stages, domain models, mailer, and certificate services.</p></div><p class="layer-connection">Parameterized SQL queries</p></li>
+      <li><div><h3>Data</h3><p>SQLite tables: users, seminars, certificates, deliveries, pipeline_runs, password_setup_tokens, and password_setup_limits.</p></div><p class="layer-connection">HTTPS requests from backend services</p></li>
+      <li><div><h3>External APIs and payments</h3><p>Brevo transactional email (API key and verified sender), goQR certificate images (no key), and no payment provider because seminars are free.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="project-panel" aria-labelledby="processing-diagram-heading">
+    <h2 id="processing-diagram-heading">Processing pipeline</h2>
+    <ol class="stage-flow">
+      <li>Acquire</li><li>Validate</li><li>Clean</li><li>Process</li><li>Store</li><li>Serve</li>
+    </ol>
+    <p>Invalid rows are rejected with a reason during validation; stage counts, errors, status, and elapsed time are recorded.</p>
+  </section>
+
   <section class="project-panel architecture-notes" aria-labelledby="architecture-boundaries-heading">
     <h2 id="architecture-boundaries-heading">Deployment boundaries</h2>
     <ul>
@@ -64,5 +84,53 @@
       <li>Email uses Brevo's HTTP API rather than SMTP, and QR generation uses goQR.</li>
     </ul>
   </section>
+
+  <section class="project-panel" aria-labelledby="architecture-status-heading">
+    <h2 id="architecture-status-heading">Status legend</h2>
+    <div class="status-legend" role="list" aria-label="Architecture component status">
+      <span class="status-badge status-live" role="listitem">Live</span>
+      <span class="status-badge status-simulated" role="listitem">Simulated</span>
+      <span class="status-badge status-inactive" role="listitem">Inactive</span>
+      <span class="status-badge status-planned" role="listitem">Planned</span>
+    </div>
+    <p><strong>Live:</strong> Flask, SQLite, PDF certificates, password setup, verification, and APIs.</p>
+    <p><strong>Simulated:</strong> delivery status and email behavior until a verified Brevo sender is configured.</p>
+    <p><strong>Inactive:</strong> payments are not enabled. <strong>Planned:</strong> no additional external service is currently planned.</p>
+  </section>
+
+  <section class="project-panel" aria-labelledby="build-deployment-heading">
+    <h2 id="build-deployment-heading">Build and deployment pipeline</h2>
+    <ol class="runtime-flow">
+      <li><strong>Local development — Active:</strong> Python virtual environment and Flask development server; rerun the latest suite before submission.</li>
+      <li><strong>GitHub — Pending:</strong> the current workspace changes must be committed and pushed to <code>main</code>.</li>
+      <li><strong>Render — Previous revision:</strong> build uses <code>pip install -r requirements.txt</code> and starts <code>gunicorn app:app</code>.</li>
+      <li><strong>Live URL — Update required:</strong> redeploy and verify the current API and pages. Free-tier SQLite storage is ephemeral.</li>
+    </ol>
+  </section>
+
+  <section class="project-panel" aria-labelledby="runtime-flows-heading">
+    <h2 id="runtime-flows-heading">Key runtime flows</h2>
+    <div class="runtime-flow-grid">
+      <article>
+        <h3>1. Import and issue certificates</h3>
+        <ol class="runtime-flow">
+          <li>The admin uploads CSV data and chooses a seminar.</li>
+          <li>Acquire, Validate, Clean, Process, Store, and Serve run in order.</li>
+          <li>SQLite stores participants and certificates and logs delivery records.</li>
+          <li>The admin reviews pipeline counts and delivery status.</li>
+        </ol>
+      </article>
+      <article>
+        <h3>2. Verify a certificate</h3>
+        <ol class="runtime-flow">
+          <li>The visitor enters or scans a certificate code.</li>
+          <li>The page calls <code>GET /api/certificates/{code}</code>.</li>
+          <li>Flask runs a parameterized SQLite query.</li>
+          <li>The page displays verified or not-found feedback.</li>
+        </ol>
+      </article>
+    </div>
+  </section>
+  <p class="architecture-not-built"><strong>Status colors:</strong> green is Live, amber is Simulated, gray is Inactive, and purple is Planned. <strong>Diagram colors:</strong> blue marks application/API flow, yellow marks external services, and gray marks persisted data. <strong>Not built:</strong> payments; persistent storage on Render; confirmed real Brevo sending is not yet demonstrated.</p>
 </section>
 {% endblock %}

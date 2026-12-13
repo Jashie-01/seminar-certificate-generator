@@ -18,6 +18,33 @@ if (menuToggle && landingNav) {
 
 const verificationForm = document.querySelector(".verification-form");
 
+function replaceVerificationResult(result) {
+  const currentResult = document.querySelector("[data-verification-result]");
+  if (currentResult) {
+    currentResult.replaceWith(result);
+  } else {
+    verificationForm.insertAdjacentElement("afterend", result);
+  }
+}
+
+function makeVerificationResult(message, valid) {
+  const result = document.createElement("p");
+  result.className = `box verification-result verification-result--${valid ? "success" : "invalid"}`;
+  result.setAttribute("role", valid ? "status" : "alert");
+  result.dataset.verificationResult = "";
+  const icon = document.createElement("span");
+  icon.className = "verification-result-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = valid ? "✓" : "×";
+  const hidden = document.createElement("span");
+  hidden.className = "visually-hidden";
+  hidden.textContent = valid ? "Certificate verified." : "Certificate not verified.";
+  const text = document.createElement("span");
+  text.textContent = message;
+  result.append(icon, hidden, text);
+  return result;
+}
+
 if (verificationForm) {
   verificationForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -33,26 +60,29 @@ if (verificationForm) {
     submitButton.disabled = true;
 
     try {
-      const response = await fetch(url);
+      const response = await fetch(
+        `/api/certificates/${encodeURIComponent(code.toUpperCase())}`,
+        { headers: { Accept: "application/json" } }
+      );
       if (!response.ok) {
-        throw new Error(`Verification request failed with status ${response.status}`);
-      }
-
-      const responseHtml = await response.text();
-      const responseDocument = new DOMParser().parseFromString(responseHtml, "text/html");
-      const nextResult = responseDocument.querySelector("[data-verification-result]");
-      if (!nextResult) {
-        throw new Error("Verification response did not contain a result");
-      }
-
-      const currentResult = document.querySelector("[data-verification-result]");
-      const result = document.importNode(nextResult, true);
-      if (currentResult) {
-        currentResult.replaceWith(result);
+        if (response.status === 404) {
+          replaceVerificationResult(
+            makeVerificationResult(
+              `No certificate has the code ${code.toUpperCase()}. Check the spelling.`,
+              false
+            )
+          );
+        } else {
+          throw new Error(`Verification request failed with status ${response.status}`);
+        }
       } else {
-        const resultAnchor = verificationForm.closest(".participant-verification-card")
-          || verificationForm;
-        resultAnchor.insertAdjacentElement("afterend", result);
+        const certificate = await response.json();
+        replaceVerificationResult(
+          makeVerificationResult(
+            `${certificate.name} attended ${certificate.title} on ${certificate.date}.`,
+            true
+          )
+        );
       }
 
       history.replaceState(null, "", `${url.pathname}?${url.searchParams}`);

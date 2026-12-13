@@ -10,6 +10,7 @@ Keep entries concise and mention relevant tests when applicable.
 - Added Participant and Certificate domain models, six logged pipeline stages, and public Architecture and Compare pages.
 - Added API authentication status handling and focused model, stage, API, and pipeline error tests.
 - Added a Render Blueprint and expanded README coverage for architecture, APIs, configuration, sample data, testing, and course topics.
+- Added an importable Postman API collection with authentication, role, validation, and seminar CRUD checks, plus instructions for local and Render testing.
 - Added the team-provided Render URL and a clearly marked suggested contribution split for the three members.
 - Added five supplied screenshot comparisons to the Compare page for key admin, public, and participant screens.
 - Removed the personal branch name from comparison labels and documentation.

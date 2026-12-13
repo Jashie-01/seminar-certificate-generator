@@ -68,3 +68,44 @@ def init(app):
             status = 200
         g.db.commit()
         return jsonify(id=sid), status
+
+    @app.route("/api/certificates", methods=["GET"])
+    def api_certificates():
+        if not g.user:
+            return jsonify(error="Login required"), 401
+        if g.user["role"] != "admin":
+            return jsonify(error="Admin login required"), 403
+        rows = q(
+            """SELECT c.code,u.name,u.email,s.title,s.date,s.hours
+            FROM certificates c
+            JOIN users u ON u.id=c.user_id
+            JOIN seminars s ON s.id=c.seminar_id
+            ORDER BY c.id"""
+        )
+        return jsonify([dict(row) for row in rows])
+
+    @app.route("/api/certificates/<code>", methods=["GET"])
+    def api_certificate(code):
+        row = g.db.execute(
+            """SELECT c.code,u.name,s.title,s.date,s.hours
+            FROM certificates c
+            JOIN users u ON u.id=c.user_id AND u.active=1
+            JOIN seminars s ON s.id=c.seminar_id
+            WHERE c.code=?""",
+            (str(code).strip().upper(),),
+        ).fetchone()
+        if not row:
+            return jsonify(error="Certificate not found"), 404
+        return jsonify(dict(row))
+
+    @app.route("/api/participants", methods=["GET"])
+    def api_participants():
+        if not g.user:
+            return jsonify(error="Login required"), 401
+        if g.user["role"] != "admin":
+            return jsonify(error="Admin login required"), 403
+        rows = q(
+            """SELECT id,name,email,college,role,active,created
+            FROM users WHERE role='participant' ORDER BY id"""
+        )
+        return jsonify([dict(row) for row in rows])

@@ -1,0 +1,1078 @@
+{
+    "info":  {
+                 "name":  "SertiPy API",
+                 "description":  "Manual API checks for the SertiPy Flask app. Run requests in folder order. Before use, start the app, seed its database, and set adminPassword and participantPassword in the collection variables. The collection uses Postman\u0027s cookie jar for login sessions. Its seminar CRUD checks create and delete one temporary seminar.",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+                 "_postman_id":  "33f720a4-2eab-4496-be86-c15911861aa1",
+                 "version":  {
+                                 "major":  1,
+                                 "minor":  0,
+                                 "patch":  0
+                             }
+             },
+    "item":  [
+                 {
+                     "name":  "01 - Reset session and anonymous access",
+                     "description":  "Run first. Reads a CSRF token from the login page, logs out any saved Postman session, then checks that protected endpoints reject anonymous requests.",
+                     "item":  [
+                                  {
+                                      "name":  "Get login page and CSRF token",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "text/html"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/login"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Login page or redirect returns successfully\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "",
+                                                                                    "pm.test(\u0027A CSRF token is available for the form request\u0027, function () {",
+                                                                                    "  const match = pm.response.text().match(/name=\"csrf\"\\s+value=\"([^\"]+)\"/i);",
+                                                                                    "  pm.expect(match, \u0027CSRF input in HTML\u0027).to.not.equal(null);",
+                                                                                    "  pm.collectionVariables.set(\u0027csrfToken\u0027, match[1]);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "b0d8be0e-76c2-4b62-ae1f-127484c22da9",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Log out any saved session",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/x-www-form-urlencoded"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "urlencoded",
+                                                                   "urlencoded":  [
+                                                                                      {
+                                                                                          "key":  "csrf",
+                                                                                          "value":  "{{csrfToken}}"
+                                                                                      }
+                                                                                  ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/logout"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Logout redirects back to the public page\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "8c770f12-93b1-4240-beb1-53b2343d89bd",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "List certificates without login (401)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/certificates"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Anonymous request is unauthorized\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(401);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Error response uses the documented JSON shape\u0027, function () {",
+                                                                                    "  const body = pm.response.json();",
+                                                                                    "  pm.expect(body).to.have.property(\u0027error\u0027).that.is.a(\u0027string\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "dc4c0fa7-63d6-4758-971b-2d01fc356b25",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "List participants without login (401)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/participants"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Anonymous request is unauthorized\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(401);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Error response uses the documented JSON shape\u0027, function () {",
+                                                                                    "  const body = pm.response.json();",
+                                                                                    "  pm.expect(body).to.have.property(\u0027error\u0027).that.is.a(\u0027string\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "d10b482f-6697-4e24-8154-b629f2b9f7ff",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Create seminar without login (401)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n  \"title\": \"Unauthorized Postman Check\",\r\n  \"date\": \"2026-12-01\",\r\n  \"hours\": 4\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Anonymous write is unauthorized\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(401);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Unauthorized response uses the error object\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027error\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "381940f2-4109-435e-9c10-a12687102b99",
+                                      "response":  [
+
+                                                   ]
+                                  }
+                              ],
+                     "id":  "2f1a53ad-3855-4c41-8b2e-8d972060b47c"
+                 },
+                 {
+                     "name":  "02 - Public API",
+                     "description":  "Public seminar reads and certificate verification. Requires the sample database to be seeded.",
+                     "item":  [
+                                  {
+                                      "name":  "List seminars",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Seminars are returned as a JSON array\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "  const body = pm.response.json();",
+                                                                                    "  pm.expect(body).to.be.an(\u0027array\u0027).that.is.not.empty;",
+                                                                                    "  pm.expect(body[0]).to.have.property(\u0027id\u0027);",
+                                                                                    "  pm.collectionVariables.set(\u0027seminarId\u0027, String(body[0].id));",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "afb25525-a1a5-4b6e-896a-5630c51dce28",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Get seminar by ID",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars/{{seminarId}}"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027A seminar is returned\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027id\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "0a56e825-01ec-45f2-9e6c-c9b8e9538efd",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Get missing seminar (404)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars/{{missingSeminarId}}"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Unknown seminar returns 404\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(404);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Not-found response uses the error object\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027error\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "da158ab9-0c4f-4b27-b63d-c9f17886562c",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Verify sample certificate",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/certificates/{{certificateCode}}"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Certificate verification succeeds\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Public certificate response omits private email\u0027, function () {",
+                                                                                    "  const body = pm.response.json();",
+                                                                                    "  pm.expect(body).to.have.all.keys(\u0027code\u0027, \u0027name\u0027, \u0027title\u0027, \u0027date\u0027, \u0027hours\u0027);",
+                                                                                    "  pm.expect(body.code).to.eql(pm.collectionVariables.get(\u0027certificateCode\u0027));",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "b5f546a1-bde7-4ac3-953c-70298bad07b2",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Verify missing certificate (404)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/certificates/NOT-A-REAL-CERTIFICATE"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Unknown certificate returns 404\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(404);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Not-found response uses the error object\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027error\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "9035e32a-fbd9-493c-aca0-2cd52d5115f9",
+                                      "response":  [
+
+                                                   ]
+                                  }
+                              ],
+                     "id":  "e302f5b4-f623-4f51-bd7d-65e798e11132"
+                 },
+                 {
+                     "name":  "03 - Admin API",
+                     "description":  "Log in as an admin, check admin-only list endpoints, and exercise seminar create/read/update/delete and validation.",
+                     "item":  [
+                                  {
+                                      "name":  "Get login page and CSRF token",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "text/html"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/login"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Login page or redirect returns successfully\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027A CSRF token is available for login\u0027, function () {",
+                                                                                    "  const match = pm.response.text().match(/name=\"csrf\"\\s+value=\"([^\"]+)\"/i);",
+                                                                                    "  pm.expect(match, \u0027CSRF input in HTML\u0027).to.not.equal(null);",
+                                                                                    "  pm.collectionVariables.set(\u0027csrfToken\u0027, match[1]);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "a7b4c19d-6f83-4e3e-9bf3-60d5f13772b3",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Log in as admin",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/x-www-form-urlencoded"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "urlencoded",
+                                                                   "urlencoded":  [
+                                                                                      {
+                                                                                          "key":  "email",
+                                                                                          "value":  "{{adminEmail}}"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "password",
+                                                                                          "value":  "{{adminPassword}}"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "csrf",
+                                                                                          "value":  "{{csrfToken}}"
+                                                                                      }
+                                                                                  ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/login"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Admin login succeeds\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "  pm.expect(pm.response.text()).to.include(\u0027Log out\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "89813a7a-e4d0-42b8-873c-0bba47f7a905",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "List certificates as admin",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/certificates"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Admin can list certificates\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "  pm.expect(pm.response.json()).to.be.an(\u0027array\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "788e3ae5-6514-409c-839c-c148f8fcf293",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "List participants as admin",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/participants"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Admin can list participants\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "  pm.expect(pm.response.json()).to.be.an(\u0027array\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "3dce8dc1-eee4-43e5-9204-fe5df3048a4f",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Create temporary seminar",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n  \"title\": \"Postman API Test {{$timestamp}}\",\r\n  \"date\": \"2026-12-01\",\r\n  \"hours\": 3.5\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.collectionVariables.unset('createdSeminarId');"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Seminar is created with 201\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(201);",
+                                                                                    "  const body = pm.response.json();",
+                                                                                    "  pm.expect(body.id).to.exist;",
+                                                                                    "  pm.collectionVariables.set(\u0027createdSeminarId\u0027, String(body.id));",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "39a98cb5-45d7-4720-93aa-a97531a6a84a",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Reject invalid seminar (400)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n  \"title\": \"\",\r\n  \"date\": \"2026-12-01\",\r\n  \"hours\": 4\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Invalid seminar input returns 400\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(400);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Validation error uses the error object\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027error\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "adbb8d89-d0f2-4d2e-a820-f03097b748c4",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Read created seminar",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars/{{createdSeminarId}}"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Created seminar can be read\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "  pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\u0027createdSeminarId\u0027)));",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "689405b5-48fb-487f-9285-0f0be2c0a662",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Update created seminar",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n  \"title\": \"Updated by Postman\",\r\n  \"date\": \"2026-12-02\",\r\n  \"hours\": 5\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars/{{createdSeminarId}}"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Seminar is updated\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "  pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\u0027createdSeminarId\u0027)));",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "9a6387e8-1c05-4d6f-9f4f-d6307950f6f7",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Delete temporary seminar",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars/{{createdSeminarId}}"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Seminar is deleted with an empty 204 response\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(204);",
+                                                                                    "  pm.expect(pm.response.text()).to.eql(\u0027\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "0d5a1666-f5e9-451d-a5a7-7a568a034c33",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Confirm deleted seminar returns 404",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars/{{createdSeminarId}}"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Deleted seminar is no longer found\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(404);",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027error\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "81768e20-a175-4542-bbfd-aaa07d69d54a",
+                                      "response":  [
+
+                                                   ]
+                                  }
+                              ],
+                     "id":  "514d2f2e-106f-45c0-917a-35098b2d8d63"
+                 },
+                 {
+                     "name":  "04 - Participant role",
+                     "description":  "Switch to a participant account and verify that admin-only list endpoints return 403.",
+                     "item":  [
+                                  {
+                                      "name":  "Get login page and CSRF token",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "text/html"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/login"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Login page or redirect returns successfully\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027A CSRF token is available for login\u0027, function () {",
+                                                                                    "  const match = pm.response.text().match(/name=\"csrf\"\\s+value=\"([^\"]+)\"/i);",
+                                                                                    "  pm.expect(match, \u0027CSRF input in HTML\u0027).to.not.equal(null);",
+                                                                                    "  pm.collectionVariables.set(\u0027csrfToken\u0027, match[1]);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "11b72a6e-db93-4e46-92b3-1c91f1caa89e",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Log in as participant",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/x-www-form-urlencoded"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "urlencoded",
+                                                                   "urlencoded":  [
+                                                                                      {
+                                                                                          "key":  "email",
+                                                                                          "value":  "{{participantEmail}}"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "password",
+                                                                                          "value":  "{{participantPassword}}"
+                                                                                      },
+                                                                                      {
+                                                                                          "key":  "csrf",
+                                                                                          "value":  "{{csrfToken}}"
+                                                                                      }
+                                                                                  ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/login"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Participant login succeeds\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(200);",
+                                                                                    "  pm.expect(pm.response.text()).to.include(\u0027Log out\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "1e236e82-0487-413d-a191-7309a322c146",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "List participants as participant (403)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/participants"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Participant is forbidden from listing participants\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(403);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Forbidden response uses the error object\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027error\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "48e8d489-c6f2-4aa0-a944-6a0eddf3680a",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "List certificates as participant (403)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/certificates"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Participant is forbidden from listing all certificates\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(403);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Forbidden response uses the error object\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027error\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "a1489c5c-690e-4998-abf1-e113005fdbd2",
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "name":  "Create seminar as participant (403)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\r\n  \"title\": \"Forbidden Postman Check\",\r\n  \"date\": \"2026-12-01\",\r\n  \"hours\": 4\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/seminars"
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Participant write is forbidden\u0027, function () {",
+                                                                                    "  pm.response.to.have.status(403);",
+                                                                                    "});",
+                                                                                    "pm.test(\u0027Forbidden response uses the error object\u0027, function () {",
+                                                                                    "  pm.expect(pm.response.json()).to.have.property(\u0027error\u0027);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "id":  "e32ee873-a816-44f1-a674-51dfbf4fbfcc",
+                                      "response":  [
+
+                                                   ]
+                                  }
+                              ],
+                     "id":  "04b56b0e-3faf-4ef5-a27f-6a13b4b68145"
+                 }
+             ],
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://127.0.0.1:8000",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "adminEmail",
+                         "value":  "admin1@example.com",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "adminPassword",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "participantEmail",
+                         "value":  "participant1@example.com",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "participantPassword",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "certificateCode",
+                         "value":  "CERT-2026-SAMPLE01",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "seminarId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "createdSeminarId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "missingSeminarId",
+                         "value":  "2147483647",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "csrfToken",
+                         "value":  "",
+                         "type":  "string"
+                     }
+                 ]
+}

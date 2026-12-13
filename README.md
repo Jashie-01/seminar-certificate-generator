@@ -1,35 +1,53 @@
 # SertiPy
 
-SertiPy is a seminar certificate generator and mail-merge application for the CS-20 case study. Organizers manage seminars, import participant CSV files, generate PDF certificates with unique verification codes and QR codes, send them by email, and track delivery. Participants can manage their details and access certificates; anyone can verify a code on the public page.
+Seminar certificate generation, participant management, public verification, and delivery tracking for the CS-20 case study.
 
-**Seminar fees:** Seminars are free. The application does not collect payments.
+**Live URL:** [https://seminar-certificate-generator.onrender.com/](https://seminar-certificate-generator.onrender.com/)
 
-**Live Render URL:** [https://seminar-certificate-generator.onrender.com/](https://seminar-certificate-generator.onrender.com/) (provided by the team; verify the route and availability before submission).
+## Problem statement, objectives, and intended users
 
-## Problem statement
+Organizers often create seminar certificates one at a time. This takes time and makes it harder to validate participant data, track delivery, and confirm whether a certificate is genuine. SertiPy automates these steps while keeping public verification available by code or QR.
 
-Organizers often create seminar certificates and send them one at a time. This takes time and makes it harder to validate participant data, track failed delivery, and confirm whether a certificate is genuine. SertiPy automates these steps while keeping public verification available by code or QR.
+Objectives:
+- Automate participant validation, certificate creation, public verification, and delivery logging.
+- Give administrators tools to manage seminars, participants, certificates, and pipeline runs.
+- Let participants set passwords, manage profiles, and download their certificates.
+- Keep seminars free; this system does not collect payments.
 
-## Features
+Intended users are seminar administrators, imported or registered participants, and the public.
+
+## Features and screenshots
 
 - Admin login, profile editing, seminar management, participant management, and edit/delete controls.
 - CSV acquisition, validation, cleanup, certificate processing, SQLite storage, and a logged Serve stage.
-- PDF certificate generation with unique codes, QR verification, and self-hosted Inter fonts.
-- Brevo HTTP email delivery, delivery logs, and retry actions.
-- Participant password setup links, profile editing, certificate previews, and PDF downloads.
-- Public certificate verification and a JSON seminar API.
+- PDF certificates with unique codes, QR verification, and self-hosted Inter fonts.
+- Brevo HTTP email delivery, delivery logs, and retry actions. Email is simulated when sandbox mode is enabled or live credentials are unavailable.
+- Participant password setup, profiles, certificate previews, and PDF downloads.
+- Public certificate verification and a JSON API used by the verification page.
 - Responsive Architecture and Compare pages.
-- Twenty seeded accounts for each role and twenty sample records in each main data table.
+- Twenty seeded accounts for each role and sample records in the main tables.
 
-## Screenshots
+The [Compare page](https://seminar-certificate-generator.onrender.com/compare) has five before-and-after screenshot pairs.
 
-The comparison page is available at `/compare` and includes supplied screenshot pairs for the batch generator, delivery log, landing page, certificate verification, and participant dashboard. The images are stored in `static/comparisons/`.
+| AI draft | Engineered version |
+| --- | --- |
+| ![AI draft landing page](./static/comparisons/landing-page-ai-draft.png) | ![Engineered landing page](./static/comparisons/landing-page-engineered.png) |
+| ![AI draft certificate verification](./static/comparisons/certificate-verification-ai-draft.png) | ![Engineered certificate verification](./static/comparisons/certificate-verification-engineered.png) |
 
-## Technology stack and installed modules
+## Tech stack and installed modules
 
-The backend, data processing, and tests are Python. The UI uses Flask templates, HTML, CSS, and small JavaScript files without a JavaScript framework.
+- **Language/runtime:** Python 3.11 or newer.
+- **Backend:** Flask.
+- **Database:** SQLite.
+- **PDF:** fpdf2.
+- **Frontend:** HTML templates, CSS, and small vanilla JavaScript files; no JavaScript framework.
+- **External HTTP:** requests and python-dotenv.
+- **Testing:** Python `unittest` and Flask's test client.
+- **Hosting:** Render free web service with Gunicorn.
 
-| Package | Installed version |
+Installed modules recorded from the workspace Python environment:
+
+| Package | Version |
 | --- | --- |
 | blinker | 1.9.0 |
 | certifi | 2026.11.20 |
@@ -50,89 +68,145 @@ The backend, data processing, and tests are Python. The UI uses Flask templates,
 | urllib3 | 2.8.0 |
 | Werkzeug | 3.1.9 |
 
-These are from the workspace Python environment. Direct dependencies are pinned in [requirements.txt](./requirements.txt). `unittest` and `sqlite3` are part of Python's standard library.
+Direct dependencies are pinned in [requirements.txt](./requirements.txt). `unittest` and `sqlite3` are included with Python.
 
-## Local setup
+## System architecture
 
-Run commands from the repository root:
+The in-app architecture page is available at `/architecture`; the standalone document is [docs/architecture.html](./docs/architecture.html).
+
+```mermaid
+flowchart TD
+  Users[Admins, participants, public] -->|HTTPS pages and JSON| Render[Render: Flask and Gunicorn]
+  Render -->|HTML, CSS, JavaScript| UI[Templates and static assets]
+  UI -->|HTTP requests| Routes[Flask routes and JSON API]
+  Routes -->|Python calls| Services[Pipeline and service modules]
+  Services -->|SQL queries| SQLite[(SQLite users, seminars, certificates, deliveries, pipeline runs)]
+  Services -->|HTTPS| Brevo[Brevo email API]
+  Services -->|HTTPS| GoQR[goQR image API]
+  Routes -->|Public code lookup| Verify[Certificate verification]
+```
+
+The system is organized into `routes/`, `pipeline/`, `models/`, `services/`, `templates/`, `static/`, `tests/`, `scripts/`, `data/`, and `docs/`. Render's free-tier filesystem is ephemeral, so the deployed SQLite database is for demonstration data, not durable participant records.
+
+## Pipeline
+
+Run the six `PipelineStage` subclasses in order with `python -m pipeline.run`. Each stage records input count, output count, errors, status, and elapsed time.
+
+| Stage | Input | Output |
+| --- | --- | --- |
+| Acquire | CSV text with `name` and `email` columns | List of row dictionaries |
+| Validate | Acquired rows | Rows with required fields and valid email; rejected row reasons are logged |
+| Clean | Valid rows | Normalized `Participant` objects with duplicate email addresses removed |
+| Process | Clean participants and seminar ID | `Certificate` objects with unique codes |
+| Store | Processed certificates | New participant/certificate records persisted in SQLite |
+| Serve | Stored certificates | Public certificate record dictionaries |
+
+Email delivery runs after the pipeline, not as a pipeline stage. The admin Pipeline page displays the latest run and prior stage logs. See the [pipeline guide](./docs/pipeline.md).
+
+## Course-topic map
+
+| Course topic | File and function/class |
+| --- | --- |
+| Variables, data types, and arithmetic | `routes/common.py` — `parse_seminar`; `pipeline/run.py` — `_records_in`, `run_pipeline` |
+| Strings and string methods | `models/participant.py` — `Participant.__init__`; `pipeline/stages.py` — `Validate.check` |
+| `if` / `elif` / `else` | `routes/admin.py` — `change_participant` |
+| `for`, `while`, `break`, and `continue` | `pipeline/stages.py` — `Clean.run`; `models/certificate.py` — `Certificate.issue` |
+| Lists, tuples, and dictionaries | `pipeline/run.py` — `run_pipeline`; `models/participant.py` — `Participant.to_user_values`; `models/certificate.py` — `Certificate.to_record` |
+| Functions and modules | `app.py` — `create_app`; packages under `routes/`, `pipeline/`, `models/`, and `services/` |
+| Sets | `pipeline/stages.py` — `Clean.run`, `Process.run` |
+| Custom exceptions and `try` / `except` / `else` / `finally` | `pipeline/stages.py` — `PipelineError`, `InvalidRowError`; `pipeline/run.py` — `run_pipeline` |
+| File input/output | `pipeline/run.py` — CLI block reads `data/raw/participants.csv` |
+| Justified recursion | `services/certificate.py` — `fit_size` shrinks certificate text to fit or reach its minimum size |
+| Constructors, instance variables, methods, `_protected`, and `__private` members | `models/participant.py` — `Participant`; `models/certificate.py` — `Certificate` |
+| Inheritance and polymorphism | `pipeline/stages.py` — `PipelineStage` and subclasses overriding `run` |
+
+## RESTful API
+
+All responses are JSON except the successful DELETE response, which is empty. Errors use `{"error": "..."}`. Admin-only requests return 401 when unauthenticated and 403 for a logged-in participant. The verification page calls `GET /api/certificates/<code>`.
+
+| Method and path | Description | Request body | Sample success response | Required role |
+| --- | --- | --- | --- | --- |
+| GET `/api/seminars` | List seminars | None | `[{"id":1,"title":"Python Seminar 1","date":"2026-11-01","hours":4}]` | Public |
+| GET `/api/seminars/<id>` | Get a seminar | None | `{"id":1,"title":"Python Seminar 1","date":"2026-11-01","hours":4}` | Public |
+| POST `/api/seminars` | Create seminar | `{"title":"Python Seminar","date":"2026-12-01","hours":4}` | `{"id":21}` (201) | Admin |
+| PUT `/api/seminars/<id>` | Update seminar | Same fields as POST; optional signatory name/title pairs | `{"id":1}` | Admin |
+| DELETE `/api/seminars/<id>` | Delete seminar | None | Empty response (204) | Admin |
+| GET `/api/certificates` | List certificates for admin management | None | `[{"code":"CERT-2026-SAMPLE01","name":"Juan dela Cruz","email":"participant1@example.com","title":"Python Seminar 1","date":"2026-11-01","hours":4}]` | Admin |
+| GET `/api/certificates/<code>` | Public certificate verification; does not return email | None | `{"code":"CERT-2026-SAMPLE01","name":"Juan dela Cruz","title":"Python Seminar 1","date":"2026-11-01","hours":4}` | Public |
+| GET `/api/participants` | List participant accounts | None | `[{"id":21,"name":"Juan dela Cruz","email":"participant1@example.com","role":"participant","active":1}]` | Admin |
+
+POST/PUT fields are validated server-side. Unknown certificate/seminar IDs return 404; invalid seminar input returns 400.
+
+### Postman collection
+
+Import [postman/SertiPy.postman_collection.json](./postman/SertiPy.postman_collection.json) into Postman. In its **Variables** tab, set `baseUrl` to `http://127.0.0.1:8000` for local testing, or to `https://seminar-certificate-generator.onrender.com` for the deployed app (no trailing slash). Set the admin and participant emails and passwords to accounts available on that target. The local sample password is `Test1234!`; deployed passwords come from the Render seed configuration and may be different. Keep real passwords private and do not include them in a shared or exported collection.
+
+Run requests in folder order. Folder 01 resets the Postman session and checks anonymous 401 responses. Folder 02 checks public seminar and certificate endpoints; send **List seminars** before **Get seminar by ID**. Folder 03 logs in as admin, checks admin-only lists and validation, then creates, reads, updates, and deletes a temporary seminar. Folder 04 switches to a participant and checks 403 responses. The login requests fetch the CSRF token, and Postman reuses the session cookie automatically. On Render, the first request may take longer while the free service wakes up. The CRUD requests change live data temporarily; run them against Render only if your team is authorized to create and delete a test seminar. Otherwise, skip those requests or use the local app.
+
+## External APIs
+
+| API | Link | Use | Key required |
+| --- | --- | --- | --- |
+| Brevo transactional email | [API reference](https://developers.brevo.com/reference/sendtransacemail) | Sends certificate PDFs and password setup links over HTTPS; SMTP is not used | Yes, `BREVO_API_KEY` and a verified `SENDER_EMAIL` |
+| goQR QR code API | [API documentation](https://goqr.me/api/) | Returns QR image bytes embedded in generated certificates | No |
+
+Both services are called by Python backend modules. Requests use timeouts and handle request failures. Tests mock HTTP calls with `unittest.mock.patch` and must not access the internet. Render blocks SMTP, so email uses Brevo's HTTPS API. Real Brevo delivery still requires verified credentials and an end-to-end send test.
+
+## Installation and run
+
+Run from the repository root in PowerShell:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+pip list
 Copy-Item .env.example .env
 python -m scripts.seed
 python -m unittest discover -s tests -v
+python -m pipeline.run
 flask --app app run --port 8000 --debug
 ```
 
-The local seed accounts use `admin1@example.com` and `participant1@example.com`, both with the test-only password `Test1234!`. Do not use these credentials in a public deployment. The app also seeds sample data on normal startup when the database is empty.
-
-## Architecture
-
-The in-app architecture page is available at `/architecture`; the standalone document is [docs/architecture.html](./docs/architecture.html).
-
-```mermaid
-flowchart LR
-  Browser[Admin and participant browser] --> Flask[Flask routes and JSON API]
-  Flask --> Acquire[Acquire] --> Validate[Validate] --> Clean[Clean]
-  Clean --> ParticipantModel[Participant model] --> Process[Process]
-  Process --> CertificateModel[Certificate model] --> Store[Store] --> Serve[Serve]
-  Clean -. invalid row .-> Errors[Pipeline error log]
-  Store --> SQLite[(SQLite)]
-  Serve --> SQLite
-  Flask --> Mailer[Email service] --> Brevo[Brevo HTTP API]
-  Mailer --> PDF[Certificate PDF service] --> QR[goQR HTTP API]
-```
-
-The app separates `routes/`, `pipeline/`, `models/`, `services/`, `templates/`, `static/`, `tests/`, `scripts/`, `data/`, and `docs/`. The public Architecture page describes these responsibilities and the Render storage boundary.
-
-## Pipeline
-
-`python -m pipeline.run` runs six classes in order: Acquire, Validate, Clean, Process, Store, and Serve. Each stage logs input count, output count, errors, status, and elapsed time. The pipeline uses `Participant` and `Certificate` models; email delivery is performed after storage and is not a pipeline stage.
-
-The admin System Pipeline page displays the latest run and prior stage logs. Full details and the Mermaid diagram are in [docs/pipeline.md](./docs/pipeline.md).
-
-## REST API
-
-API failures use JSON shaped as `{"error": "..."}`. Writes require an admin session: anonymous requests receive 401 and logged-in non-admin users receive 403.
-
-| Method | Endpoint | Access | Success | Common errors |
-| --- | --- | --- | --- | --- |
-| GET | `/api/seminars` | Public | 200, JSON list | 405, JSON error |
-| GET | `/api/seminars/<id>` | Public | 200, JSON seminar | 404, 405, JSON error |
-| POST | `/api/seminars` | Admin | 201, JSON ID | 400 validation, 401 unauthenticated, 403 forbidden |
-| PUT | `/api/seminars/<id>` | Admin | 200, JSON ID | 400 validation, 401 unauthenticated, 403 forbidden, 404 missing seminar |
-| DELETE | `/api/seminars/<id>` | Admin | 204, empty body | 401 unauthenticated, 403 forbidden, 404 missing seminar |
-
-Seminar fields are validated on the server. No duplicate-seminar 409 rule is defined because the project has not specified which fields make two seminars duplicates.
-
-## External APIs
-
-- **Brevo:** `services/mailer.py` sends email through `https://api.brevo.com/v3/smtp/email` over HTTPS. SMTP is not used.
-- **goQR:** `services/certificate.py` requests QR images from `https://api.qrserver.com/v1/create-qr-code/`.
-- Tests mock HTTP requests with `unittest.mock.patch`; the test suite must not access the internet.
+The local demo accounts are `admin1@example.com` and `participant1@example.com`, both with test-only password `Test1234!`. Do not reuse these credentials on a public deployment. The app seeds sample data on startup when the database needs it.
 
 ## Environment variables
 
-Copy `.env.example` to `.env` for local configuration. Never commit `.env` or real credentials.
+Copy `.env.example` to `.env`. Never commit `.env` or real credentials.
 
 | Variable | Purpose |
 | --- | --- |
-| `SECRET_KEY` | Flask session signing; required on Render. |
-| `SEED_ADMIN_PASSWORD` | Password for deployed sample admin accounts; required on Render. |
-| `SEED_PARTICIPANT_PASSWORD` | Password for deployed sample participant accounts; required on Render. |
-| `BREVO_API_KEY` | Brevo API credential for email delivery. |
-| `SENDER_EMAIL` | Verified sender address for Brevo. |
-| `PUBLIC_BASE_URL` | Public site URL used in password setup and certificate links. |
-| `CONTACT_EMAIL` | Public support email; not a secret. |
-| `SIGNATORY` | Optional fallback signatory name for certificates without saved signatories. |
+| `SECRET_KEY` | Flask session signing; required on Render |
+| `SEED_ADMIN_PASSWORD` | Password for deployed sample admin accounts |
+| `SEED_PARTICIPANT_PASSWORD` | Password for deployed sample participant accounts |
+| `BREVO_API_KEY` | Brevo API credential |
+| `SENDER_EMAIL` | Verified Brevo sender address |
+| `PUBLIC_BASE_URL` | Public URL for password setup and certificate links; Render may provide `RENDER_EXTERNAL_URL` |
+| `CONTACT_EMAIL` | Public support email |
+| `SIGNATORY` | Optional fallback certificate signatory |
 
-Render also provides `RENDER` and `RENDER_EXTERNAL_URL`; the latter can supply the public base URL.
+## Database setup and sample data
 
-## Sample data
+Run `python -m scripts.seed`. The database schema is created by [db.py](./db.py).
 
-Run `python -m scripts.seed`. The seed script creates:
+```mermaid
+erDiagram
+  USERS ||--o{ CERTIFICATES : receives
+  SEMINARS ||--o{ CERTIFICATES : issues
+  CERTIFICATES ||--o| DELIVERIES : delivery
+  USERS ||--o{ PASSWORD_SETUP_TOKENS : owns
+  USERS ||--o| PASSWORD_SETUP_LIMITS : throttles
+  PIPELINE_RUNS {
+    integer id
+    string stage
+    integer records_in
+    integer records_out
+    string status
+    datetime ran_at
+  }
+```
+
+Seeded sample counts:
 
 | Table/data | Seed count |
 | --- | ---: |
@@ -141,57 +215,70 @@ Run `python -m scripts.seed`. The seed script creates:
 | Seminars | 20 |
 | Certificates | 20 |
 | Delivery records | 20 |
-| Pipeline-run records | 20 |
+| Pipeline stage-log records | 24 (4 runs x 6 stages) |
 | Raw CSV participant rows | 23 |
 
-The raw CSV is [data/raw/participants.csv](./data/raw/participants.csv). Seed passwords are only for local/demo use; Render requires separate environment values.
+All sample passwords are stored as hashes. Local test accounts use the credentials listed above; deployed seed passwords come from environment variables. The sample CSV is [data/raw/participants.csv](./data/raw/participants.csv).
 
 ## Testing
 
-Run the required suite with:
+Run the required suite:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-Tests use `unittest` and Flask's test client. Each pipeline stage has positive, negative, and boundary cases. Custom pipeline exceptions are asserted, and external HTTP calls are mocked. Test execution results must be recorded in [docs/test-results.txt](./docs/test-results.txt); do not report a passing result unless the command has completed successfully.
+The current source has 79 test methods, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, and mocked external calls.
 
-## AI draft comparison
+To save the full verbose run in the required documentation file, run:
 
-The earlier draft is kept on the `ai-slop` branch and must not be deployed. The `/compare` page describes concrete differences between that draft and the engineered version. The AI draft contains 11 test methods by source inspection; run the test command on both versions and add actual results before submission.
+```powershell
+python -m unittest discover -s tests -v 2> docs/test-results.txt
+```
+
+The main-branch screenshot records **79 tests passing in 33.438 seconds**:
+
+![Main-branch test run showing 79 tests and OK](./docs/test-results.png)
+
+The full verbose output in [docs/test-results.txt](./docs/test-results.txt) records a separate successful run of **79 tests in 31.510 seconds**. Run times vary between executions; both records show all tests passing.
+
+The AI-slop branch screenshot records 11 passing tests:
+
+![AI-slop test run](./docs/ai-slop-test-results.png)
 
 ## Deployment
 
-The [render.yaml](./render.yaml) Blueprint uses build command `pip install -r requirements.txt` and start command `gunicorn app:app`. Create the web service from the Blueprint and supply the secret environment variables above in Render. Confirm that the URL above is the canonical public URL and set `PUBLIC_BASE_URL` to the appropriate public base URL.
+The [Render Blueprint](./render.yaml) uses `pip install -r requirements.txt` and `gunicorn app:app`. Configure every variable listed in `.env.example` in Render. The free service can sleep while idle; allow time for its first request to wake. Render's free filesystem is ephemeral, so SQLite data can be lost on restart or redeploy. SMTP is unavailable on the target, so the app uses Brevo HTTPS. The server seeds demo data when needed.
 
-The free Render filesystem is ephemeral. Restarts and redeploys can remove SQLite data, so use the free deployment only for a sample-data demonstration, not for real participant records.
+The live URL above was checked, but the latest workspace changes are not yet confirmed deployed. Before submission, test the deployed API, seed counts, complete admin/participant workflow, certificate download and verification, and real Brevo sending.
 
-## Course-topic map
+## AI Slop vs. engineered version
 
-| Course topic | File and function/class |
-| --- | --- |
-| Variables, data types, and arithmetic | `routes/common.py` — `parse_seminar`; `pipeline/run.py` — `_records_in`, `run_pipeline` |
-| Strings and string methods | `models/participant.py` — `Participant.__init__`; `pipeline/stages.py` — `Validate.check` |
-| `if` / `elif` / `else` | `routes/admin.py` — `change_participant` chooses delete, validation, or update behavior |
-| `for`, `while`, `break`, and `continue` | `pipeline/stages.py` — `Clean.run`; `models/certificate.py` — `Certificate.issue` |
-| Lists, tuples, and dictionaries | `pipeline/run.py` — `run_pipeline`; `models/participant.py` — `Participant.to_user_values`; `models/certificate.py` — `Certificate.to_record` |
-| Functions and modules | `app.py` — `create_app`; behavior is split into the `routes/`, `pipeline/`, `models/`, and `services/` packages |
-| Sets | `pipeline/stages.py` — `Clean.run`, `Process.run` |
-| Custom exceptions and `try` / `except` / `else` / `finally` | `pipeline/stages.py` — `PipelineError`, `InvalidRowError`; `pipeline/run.py` — `run_pipeline` |
-| File input/output | `pipeline/run.py` — CLI block reads `data/raw/participants.csv` |
-| Justified recursion | `services/certificate.py` — `fit_size` shrinks certificate text until it fits or reaches a minimum font size |
-| Constructors, instance variables, methods, `_protected`, and `__private` members | `models/participant.py` — `Participant`; `models/certificate.py` — `Certificate` |
-| Inheritance and polymorphism | `pipeline/stages.py` — `PipelineStage` and subclasses that override `run` |
+The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The branch-specific results recorded so far are 11 passing tests on `ai-slop` and 79 passing tests on the current main version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
 
-## AI tools and contributors
+| Area | AI draft | Engineered version |
+| --- | --- | --- |
+| Code structure | Generic stages and dictionaries | `PipelineStage` inheritance and domain models |
+| Readability | Mixed responsibilities and legacy fields | Named stages, modules, and domain objects |
+| Validation | Limited server-side checks | Seminar validation and pipeline row checks |
+| Error handling | Limited exception coverage | Failed stages logged; unexpected errors re-raised |
+| Security | Basic session behavior | Parameterized SQL, password hashes, CSRF, and role checks |
+| Accessibility | Basic markup | Labels, status roles, and keyboard-friendly controls |
+| Responsiveness | Less consistent layouts | Mobile breakpoints for tables and screenshot pairs |
+| Performance | Repeated uncached work | Cached QR fetches and focused database queries |
+| Tests | 11 tests passed in its branch-specific suite | 79 tests passed in 33.438 seconds |
+| Documentation | Minimal | README, pipeline guide, architecture page, and compare page |
 
-- **AI tools:** Claude was used for the initial code draft/review; GitHub Copilot was used for implementation assistance.
-- **Contributors:** Three-member BSIT group at Pangasinan State University. The contribution areas below are a suggested split, not a verified activity record; confirm them with all members before submission.
+## AI usage disclosure
 
-| Member | Suggested contribution area |
-| --- | --- |
-| Ian Gabriel S. Derilo | Pipeline stages, certificate generation, and related tests |
-| Jasmine L. Santos | Flask routes, API behavior, and data management |
-| Yasmien G. De Guzman | Templates, responsive styling, and project documentation |
+- Claude was used for initial code drafting and review.
+- GitHub Copilot was used for implementation assistance and documentation checks.
+- Group members reviewed and tested generated changes before accepting them.
 
-All members should review the integrated project and confirm that the final contribution descriptions match the work they actually completed.
+## Contributors
+
+| Member | GitHub username | Contribution area |
+| --- | --- | --- |
+| Ian Gabriel S. Derilo | [`a-little-verde-told-me`](https://github.com/a-little-verde-told-me) | Pipeline stages, certificate generation, and related tests |
+| Jasmine L. Santos | [`Jashie-01`](https://github.com/Jashie-01) | Flask routes, API behavior, and data management |
+| Yasmien G. De Guzman | [`Asmir2004`](https://github.com/Asmir2004) | Templates, responsive styling, and project documentation |

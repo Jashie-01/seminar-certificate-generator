@@ -11,11 +11,35 @@
     *{box-sizing:border-box}
     body{max-width:1100px;margin:0 auto;padding:2rem 1rem}
     h1,h2,h3{line-height:1.2}
+    .status-list{display:flex;flex-wrap:wrap;gap:.75rem}
+    .status-list span{padding:.35rem .65rem;border-radius:999px;font-weight:700;font-size:.82rem}
+    .live{color:#166534;background:#dcfce7;border:1px solid #86efac}
+    .simulated{color:#854d0e;background:#fef3c7;border:1px solid #fde047}
+    .inactive{color:#475569;background:#e2e8f0;border:1px solid #cbd5e1}
+    .planned{color:#6d28d9;background:#ede9fe;border:1px solid #c4b5fd}
+    .runtime-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
     .flow,.details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
     article{padding:1rem;border:1px solid #dbe4f0;border-radius:.75rem;background:white}
     .tag{color:#2356ff;font-size:.75rem;font-weight:bold;text-transform:uppercase}
     p,li{color:#475569}
-    @media(max-width:700px){.flow,.details{grid-template-columns:1fr}}
+    .layers{display:grid;gap:.65rem;margin:0;padding:0;list-style:none}
+    .layers li{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.7fr);gap:1rem;align-items:center;padding:1rem;border:1px solid #dbe4f0;border-radius:.75rem;background:#fff}
+    .layers h3{margin:0 0 .25rem}
+    .layers p{margin:0}
+    .connector{color:#2356ff;font-weight:700}
+    .stages{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
+    .stages li{padding:.5rem .75rem;border-radius:.6rem;background:#2356ff;color:#fff;font-weight:700}
+    .stages li+li:before{content:"→";margin-right:.5rem;color:#f2c14e}
+    .not-built{padding:1rem;border-left:4px solid #f2c14e}
+    @media(max-width:700px){.flow,.details,.runtime-grid,.layers li{grid-template-columns:1fr}}
+    @media(prefers-color-scheme:dark){
+      :root{color:#e2e8f0;background:#0f172a}
+      article,.layers li{background:#172033;border-color:#334155}
+      h1,h2,h3{color:#f8fafc}
+      p,li{color:#cbd5e1}
+      .inactive{color:#cbd5e1;background:#334155;border-color:#64748b}
+      .stages li{color:#fff}
+    }
   </style>
 </head>
 <body>
@@ -33,6 +57,22 @@
         <article><span class="tag">Integrations</span><h3>HTTP APIs</h3><p>Brevo sends email; goQR returns QR images. Automated tests mock network calls.</p></article>
       </div>
     </section>
+    <section aria-labelledby="layers-heading">
+      <h2 id="layers-heading">Layered architecture and connections</h2>
+      <ol class="layers">
+        <li><div><h3>Users</h3><p>Administrators, participants, and public certificate viewers.</p></div><p class="connector">HTTPS pages and JSON requests</p></li>
+        <li><div><h3>Hosting and delivery</h3><p>Render, Gunicorn, and the Flask application. Current workspace changes are not deployed yet.</p></div><p class="connector">HTML, CSS, JavaScript, and JSON</p></li>
+        <li><div><h3>Frontend</h3><p>Flask templates, responsive CSS, small JavaScript interactions, and self-hosted Inter fonts.</p></div><p class="connector">HTTP requests to Flask routes</p></li>
+        <li><div><h3>Backend</h3><p>Flask app, route modules, pipeline stages, models, mailer, and certificate services.</p></div><p class="connector">Parameterized SQL queries</p></li>
+        <li><div><h3>Data</h3><p>SQLite: users, seminars, certificates, deliveries, pipeline runs, password setup tokens, and setup limits.</p></div><p class="connector">HTTPS from backend services</p></li>
+        <li><div><h3>External APIs and payments</h3><p>Brevo email (API key and verified sender), goQR image API (no key), and no payment provider because seminars are free.</p></div></li>
+      </ol>
+    </section>
+    <section aria-labelledby="processing-heading">
+      <h2 id="processing-heading">Processing pipeline</h2>
+      <ol class="stages"><li>Acquire</li><li>Validate</li><li>Clean</li><li>Process</li><li>Store</li><li>Serve</li></ol>
+      <p>Invalid rows are rejected with reasons during validation; each stage logs counts, errors, status, and elapsed time.</p>
+    </section>
     <section aria-labelledby="boundaries-heading">
       <h2 id="boundaries-heading">Deployment boundaries</h2>
       <ul>
@@ -40,6 +80,49 @@
         <li>Sample accounts and records are loaded by <code>python -m scripts.seed</code>.</li>
         <li>Seminars are free, and the system has no payment flow.</li>
       </ul>
+    </section>
+    <section aria-labelledby="legend-heading">
+      <h2 id="legend-heading">Status legend</h2>
+      <div class="status-list">
+        <span class="live">Live</span>
+        <span class="simulated">Simulated</span>
+        <span class="inactive">Inactive</span>
+        <span class="planned">Planned</span>
+      </div>
+      <p><strong>Live:</strong> Flask, SQLite, PDF generation, password setup, verification, and APIs. <strong>Simulated:</strong> email and delivery status until a verified Brevo sender is configured. <strong>Inactive:</strong> payments. <strong>Planned:</strong> no additional external service is currently planned.</p>
+    </section>
+    <section aria-labelledby="deployment-flow-heading">
+      <h2 id="deployment-flow-heading">Build and deployment pipeline</h2>
+      <ol>
+        <li><strong>Local development — Active:</strong> Python virtual environment and Flask development server; rerun the latest suite before submission.</li>
+        <li><strong>GitHub — Pending:</strong> commit and push current workspace changes to <code>main</code>.</li>
+        <li><strong>Render — Previous revision:</strong> build uses <code>pip install -r requirements.txt</code>; start uses <code>gunicorn app:app</code>.</li>
+        <li><strong>Live URL — Update required:</strong> redeploy and verify current API and pages. SQLite is ephemeral on the free tier.</li>
+      </ol>
+    </section>
+    <p class="not-built"><strong>Status colors:</strong> green is Live, amber is Simulated, gray is Inactive, and purple is Planned. <strong>Diagram colors:</strong> blue represents application/API flow, yellow marks external services, and gray marks stored data. <strong>Not built:</strong> payments. Persistent Render storage and a successful real Brevo send have not been demonstrated.</p>
+    <section aria-labelledby="flows-heading">
+      <h2 id="flows-heading">Key runtime flows</h2>
+      <div class="runtime-grid">
+        <article>
+          <h3>1. Import and issue certificates</h3>
+          <ol>
+            <li>The admin uploads CSV data and chooses a seminar.</li>
+            <li>The pipeline runs Acquire → Validate → Clean → Process → Store → Serve.</li>
+            <li>SQLite stores participants and certificates and logs delivery records.</li>
+            <li>The pipeline page shows counts, errors, status, and elapsed time.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>2. Verify a certificate</h3>
+          <ol>
+            <li>The visitor enters or scans a certificate code.</li>
+            <li>The browser calls <code>GET /api/certificates/{code}</code>.</li>
+            <li>Flask executes a parameterized SQLite query.</li>
+            <li>The API returns public certificate data or a JSON 404 error.</li>
+          </ol>
+        </article>
+      </div>
     </section>
   </main>
 </body>

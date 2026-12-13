@@ -33,7 +33,7 @@ def create_app(db_path="sertipy.db", testing=False):
         TESTING=testing,
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=1_000_000,
-        CONTACT_EMAIL=os.getenv("CONTACT_EMAIL") or "sertipy@gmail.com",
+        CONTACT_EMAIL=os.getenv("CONTACT_EMAIL") or "contact@example.com",
         PUBLIC_BASE_URL=(
             os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or ""
         ).rstrip("/"),

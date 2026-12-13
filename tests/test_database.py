@@ -79,6 +79,33 @@ class DatabaseMigrationTests(unittest.TestCase):
         self.assertEqual(participant["active"], 1)
 
 class SeedTests(unittest.TestCase):
+    def test_seed_creates_repeatable_pipeline_history(self):
+        con = connect(":memory:")
+        seed(
+            con,
+            admin_password="seed-admin-password",
+            participant_password="seed-participant-password",
+        )
+        first_count = con.execute(
+            "SELECT COUNT(*) FROM pipeline_runs"
+        ).fetchone()[0]
+        run_groups = con.execute(
+            "SELECT COUNT(DISTINCT ran_at) FROM pipeline_runs"
+        ).fetchone()[0]
+        seed(
+            con,
+            admin_password="seed-admin-password",
+            participant_password="seed-participant-password",
+        )
+        second_count = con.execute(
+            "SELECT COUNT(*) FROM pipeline_runs"
+        ).fetchone()[0]
+        con.close()
+
+        self.assertEqual(first_count, 24)
+        self.assertEqual(run_groups, 4)
+        self.assertEqual(second_count, first_count)
+
     def test_seed_accepts_separate_admin_and_participant_passwords(self):
         con = connect(":memory:")
         seed(

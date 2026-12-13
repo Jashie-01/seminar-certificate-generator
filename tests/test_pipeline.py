@@ -129,6 +129,7 @@ class PipelineRunTests(unittest.TestCase):
     def test_acquire_counts_csv_rows_and_groups_stage_logs(self):
         con = connect(":memory:")
         seed(con)
+        con.execute("DELETE FROM pipeline_runs")
         csv_text = (
             "name,email,college\n"
             "Ana,ana.pipeline@example.com,PSU\n"

@@ -15,6 +15,26 @@
 .architecture-arrow{align-self:center;color:#2356ff;font-size:1.5rem;font-weight:700}
 .architecture-notes ul{margin:0;padding-left:1.25rem;color:#475569}
 .architecture-notes li+li{margin-top:.5rem}
+.status-legend{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem}
+.status-badge{display:inline-block;padding:.35rem .65rem;border-radius:999px;font-size:.78rem;font-weight:800}
+.status-live{color:#166534;background:#dcfce7;border:1px solid #86efac}
+.status-simulated{color:#854d0e;background:#fef3c7;border:1px solid #fde047}
+.status-inactive{color:#475569;background:#e2e8f0;border:1px solid #cbd5e1}
+.status-planned{color:#6d28d9;background:#ede9fe;border:1px solid #c4b5fd}
+.runtime-flow{margin:.5rem 0 0;padding-left:1.35rem;color:#475569}
+.runtime-flow li+li{margin-top:.45rem}
+.runtime-flow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.runtime-flow-grid article{padding:1rem;border:1px solid #dbe4f0;border-radius:.8rem;background:#f8fafc}
+.runtime-flow-grid h3{margin:0;color:#0f172a;font-size:1rem}
+.architecture-layers{display:grid;gap:.65rem;margin:0;padding:0;list-style:none}
+.architecture-layers li{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.7fr);gap:1rem;align-items:center;padding:1rem;border:1px solid #dbe4f0;border-radius:.8rem;background:#f8fafc}
+.architecture-layers h3{margin:0 0 .25rem;color:#0f172a;font-size:1rem}
+.architecture-layers p{margin:0;color:#475569}
+.architecture-layers .layer-connection{color:#2356ff;font-size:.9rem;font-weight:700}
+.stage-flow{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
+.stage-flow li{padding:.5rem .75rem;border-radius:.6rem;background:#2356ff;color:#fff;font-weight:700}
+.stage-flow li+li:before{content:"→";margin-right:.5rem;color:#f2c14e}
+.architecture-not-built{padding:1rem;border-left:4px solid #f2c14e;color:#475569}
 .comparison-table-wrap{overflow-x:auto}
 .comparison-table{width:100%;min-width:42rem;border-collapse:collapse}
 .comparison-table th,.comparison-table td{padding:.75rem;text-align:left;vertical-align:top;border-bottom:1px solid #e2e8f0}
@@ -30,4 +50,14 @@
 .comparison-image-link{display:block;overflow:hidden;border:1px solid #dbe4f0;border-radius:.55rem;background:#fff}
 .comparison-image-link img{display:block;width:100%;height:auto}
 .comparison-note{margin:1rem 0 0;color:#64748b}
-@media(max-width:700px){.architecture-flow{grid-template-columns:1fr}.architecture-arrow{transform:rotate(90deg);justify-self:center}.comparison-captures{grid-template-columns:1fr}}
+@media(max-width:700px){.architecture-flow{grid-template-columns:1fr}.architecture-arrow{transform:rotate(90deg);justify-self:center}.comparison-captures{grid-template-columns:1fr}.architecture-layers li{grid-template-columns:1fr}}
+@media(max-width:700px){.runtime-flow-grid{grid-template-columns:1fr}}
+@media(prefers-color-scheme:dark){
+  .project-page{color:#e2e8f0}
+  .project-heading h1,.project-panel h2,.architecture-node h3,.runtime-flow-grid h3{color:#f8fafc}
+  .project-heading>p:last-child,.project-panel,.project-panel p,.architecture-node p,.runtime-flow{color:#cbd5e1}
+  .project-panel,.runtime-flow-grid article{background:#172033;border-color:#334155}
+  .architecture-node{background:#111827;border-color:#334155}
+  .landing-page main .project-heading{background:#172033;border-color:#334155}
+  .status-inactive{color:#cbd5e1;background:#334155;border-color:#64748b}
+}
