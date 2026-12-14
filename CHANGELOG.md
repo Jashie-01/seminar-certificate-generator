@@ -48,6 +48,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Updated the README, Compare page, test summary, and engineered test screenshot to the latest 83-test passing run.
 - Replaced the README and Compare page test screenshots and test-results summary with the team's latest 82-test passing run.
 - Removed the run date from the test-results summary and aligned README test instructions with its concise format.
 - Constrained Compare page test-evidence screenshots to the result column width.
@@ -89,6 +90,7 @@ Keep entries concise and mention relevant tests when applicable.
 - Replaced the account dropdown with a directly visible logout button.
 - Set the public contact email to sertipy@gmail.com.
 - Reorganized the participant dashboard with a wider profile panel beside the summary, above the certificates.
+- Kept participant verification results outside the form card on both client-side checks and reloads, matching the public Verify layout.
 - Sized the participant ID badge to its text and reduced unused space in the profile panel.
 - Moved certificate actions to the right side of each certificate card and styled the verification link as a blue button.
 - Made the Download PDF and View verification link buttons the same width.

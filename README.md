@@ -228,11 +228,11 @@ Run the required suite:
 python -m unittest discover -s tests -v
 ```
 
-The current source has 82 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, and mocked external calls.
+The current source has 83 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, and mocked external calls.
 
-The main-branch screenshot below shows the latest recorded run of **82 tests passing in 29.675 seconds**:
+The main-branch screenshot below shows the latest recorded run of **83 tests passing in 39.139 seconds**:
 
-![Main-branch test run showing 82 tests and OK](./docs/test-results.png)
+![Main-branch test run showing 83 tests and OK](./docs/test-results.png)
 
 The result summary is also available in [docs/test-results.txt](./docs/test-results.txt). Run times vary between executions.
 
@@ -248,7 +248,7 @@ The live URL above was checked, but the latest workspace changes are not yet con
 
 ## AI Slop vs. engineered version
 
-The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The recorded branch-specific results are 11 passing tests on `ai-slop` and 82 passing tests in the latest run on the engineered version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
+The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The recorded branch-specific results are 11 passing tests on `ai-slop` and 83 passing tests in the latest run on the engineered version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
 
 | Area | AI draft | Engineered version |
 | --- | --- | --- |
@@ -260,7 +260,7 @@ The earlier draft is preserved on `ai-slop` and must never be deployed. The `/co
 | Accessibility | Basic markup | Labels, status roles, and keyboard-friendly controls |
 | Responsiveness | Less consistent layouts | Mobile breakpoints for tables and screenshot pairs |
 | Performance | Repeated uncached work | Cached QR fetches and focused database queries |
-| Tests | 11 tests passed in its branch-specific suite | 82 tests passed in 29.675 seconds in the latest recorded run |
+| Tests | 11 tests passed in its branch-specific suite | 83 tests passed in 39.139 seconds in the latest recorded run |
 | Documentation | Minimal | README, pipeline guide, architecture page, and compare page |
 
 ## AI usage disclosure

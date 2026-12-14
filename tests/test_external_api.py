@@ -121,9 +121,50 @@ class ExternalApiTests(unittest.TestCase):
             email_payload["textContent"],
         )
         self.assertIn("http://example.test/login", email_payload["textContent"])
+        self.assertIn(
+            'href="http://example.test/password-setup"',
+            email_payload["htmlContent"],
+        )
+        self.assertIn(
+            "Set or reset password",
+            email_payload["htmlContent"],
+        )
+        self.assertIn('href="http://example.test/login"', email_payload["htmlContent"])
+        self.assertIn(
+            "Copy and paste this link",
+            email_payload["htmlContent"],
+        )
+        self.assertIn('align="center"', email_payload["htmlContent"])
+        self.assertIn("word-break:break-all", email_payload["htmlContent"])
         self.assertEqual(
             email_payload["attachment"][0]["name"], "CERT-2026-SAMPLE01.pdf"
         )
+
+    def test_password_setup_email_has_button_and_escaped_fallback_url(self):
+        setup_url = "https://example.test/set-password?token=abc&source=email"
+        with patch.dict(
+            os.environ,
+            {"BREVO_API_KEY": "test-key", "SENDER_EMAIL": "noreply@example.test"},
+        ), patch("services.mailer.requests.post") as request_mock:
+            status, reason = mailer.send_password_setup(
+                "ana@example.test", "Ana & <B>", setup_url
+            )
+
+        self.assertEqual((status, reason), ("Sent", ""))
+        email_payload = request_mock.call_args.kwargs["json"]
+        html_content = email_payload["htmlContent"]
+        self.assertIn("Set your password", html_content)
+        self.assertIn(
+            'href="https://example.test/set-password?token=abc&amp;source=email"',
+            html_content,
+        )
+        self.assertIn(
+            "https://example.test/set-password?token=abc&amp;source=email",
+            html_content,
+        )
+        self.assertIn("Ana &amp; &lt;B&gt;", html_content)
+        self.assertIn('align="center"', html_content)
+        self.assertIn("word-break:break-all", html_content)
 
 
 if __name__ == "__main__":

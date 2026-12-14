@@ -17,13 +17,18 @@ if (menuToggle && landingNav) {
 }
 
 const verificationForm = document.querySelector(".verification-form");
+const verificationResultContainer = document.querySelector(
+  "[data-verification-result-container]"
+);
 
 function replaceVerificationResult(result) {
-  const currentResult = document.querySelector("[data-verification-result]");
+  const currentResult = verificationResultContainer.querySelector(
+    "[data-verification-result]"
+  );
   if (currentResult) {
     currentResult.replaceWith(result);
   } else {
-    verificationForm.insertAdjacentElement("afterend", result);
+    verificationResultContainer.append(result);
   }
 }
 
@@ -102,12 +107,7 @@ if (verificationForm) {
         document.createTextNode("Unable to verify this certificate right now. Please try again.")
       );
 
-      const currentResult = document.querySelector("[data-verification-result]");
-      if (currentResult) {
-        currentResult.replaceWith(errorResult);
-      } else {
-        verificationForm.insertAdjacentElement("afterend", errorResult);
-      }
+      replaceVerificationResult(errorResult);
     } finally {
       submitButton.disabled = false;
       window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });

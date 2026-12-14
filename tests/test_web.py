@@ -1293,6 +1293,14 @@ class WebTests(unittest.TestCase):
         self.assertEqual(participant_verify.status_code, 200)
         self.assertIn(b"participant-verification-card", participant_verify.data)
         self.assertIn(b"Certificate verified.", participant_verify.data)
+        card_start = participant_verify.data.index(
+            b'<section class="box participant-verification-card"'
+        )
+        card_end = participant_verify.data.index(b"</section>", card_start)
+        result_position = participant_verify.data.index(
+            b'data-verification-result', card_start
+        )
+        self.assertGreater(result_position, card_end)
 
     def test_admin_verification_lookup_uses_admin_card_layout(self):
         self.client.post(
