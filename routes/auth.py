@@ -1,8 +1,10 @@
 """Auth routes."""
 
-from flask import current_app, flash, g, redirect, request, session, url_for
+import os
+from flask import abort, current_app, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from routes.common import absolute_url, page
+from scripts.seed import PASSWORD as SAMPLE_PASSWORD
 from services.mailer import send_password_setup
 from services.password_setup import (
     allow_password_setup_email,
@@ -12,10 +14,55 @@ from services.password_setup import (
 )
 
 
+def local_demo_logins_enabled():
+    return (
+        current_app.debug
+        and os.getenv("RENDER") != "true"
+        and (os.getenv("SEED_ADMIN_PASSWORD") or SAMPLE_PASSWORD) == SAMPLE_PASSWORD
+        and (os.getenv("SEED_PARTICIPANT_PASSWORD") or SAMPLE_PASSWORD)
+        == SAMPLE_PASSWORD
+    )
+
+
 def init(app):
     @app.get("/login")
     def login_page():
-        return redirect("/") if g.user else page("login")
+        if g.user:
+            return redirect("/")
+        sample_accounts = None
+        if local_demo_logins_enabled():
+            sample_accounts = (
+                {"label": "Admin", "role": "admin"},
+                {"label": "Participant", "role": "participant"},
+            )
+        return page(
+            "login",
+            sample_accounts=sample_accounts,
+        )
+
+    @app.post("/login/demo")
+    def demo_login():
+        if not local_demo_logins_enabled():
+            abort(404)
+
+        demo_emails = {
+            "admin": "admin1@example.com",
+            "participant": "participant1@example.com",
+        }
+        email = demo_emails.get(request.form.get("role", ""))
+        if not email:
+            abort(404)
+
+        row = g.db.execute(
+            "SELECT id,password FROM users WHERE email=? AND role=? AND active=1",
+            (email, request.form["role"]),
+        ).fetchone()
+        if not row or not check_password_hash(row["password"], SAMPLE_PASSWORD):
+            flash("That local sample account is unavailable.")
+            return redirect("/login")
+
+        session["uid"] = row["id"]
+        return redirect("/")
 
     @app.post("/login")
     def login():

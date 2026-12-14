@@ -3,127 +3,243 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SertiPy Architecture</title>
+  <title>SertiPy System Architecture</title>
   <style>
     @font-face{font-family:Inter;src:url("../static/fonts/Inter-Regular.ttf") format("truetype");font-weight:400}
     @font-face{font-family:Inter;src:url("../static/fonts/Inter-Bold.ttf") format("truetype");font-weight:700}
-    :root{font:16px/1.5 Inter,Arial,sans-serif;color:#0f172a;background:#f5f7fb}
+    :root{color-scheme:light;--bg:#f5f7fb;--surface:#fff;--surface-alt:#f8fafc;--text:#0f172a;--muted:#475569;--border:#e2e8f0;--blue:#2356ff;--gold:#f2c14e;--layer-users:#eef2f7;--layer-hosting:#e5efff;--layer-frontend:#e7f4eb;--layer-backend:#f8eadc;--layer-data:#fff2cf;--layer-external:#fff;font:16px/1.5 Inter,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    :root[data-theme="dark"]{color-scheme:dark;--bg:#101419;--surface:#182236;--surface-alt:#111827;--text:#f8fafc;--muted:#cbd5e1;--border:#334155;--blue:#6d8dff;--layer-users:#293447;--layer-hosting:#203451;--layer-frontend:#20372d;--layer-backend:#443326;--layer-data:#443a22;--layer-external:#111827}
     *{box-sizing:border-box}
-    body{max-width:1100px;margin:0 auto;padding:2rem 1rem}
-    h1,h2,h3{line-height:1.2}
-    .status-list{display:flex;flex-wrap:wrap;gap:.75rem}
-    .status-list span{padding:.35rem .65rem;border-radius:999px;font-weight:700;font-size:.82rem}
-    .live{color:#166534;background:#dcfce7;border:1px solid #86efac}
-    .simulated{color:#854d0e;background:#fef3c7;border:1px solid #fde047}
-    .inactive{color:#475569;background:#e2e8f0;border:1px solid #cbd5e1}
-    .planned{color:#6d28d9;background:#ede9fe;border:1px solid #c4b5fd}
-    .runtime-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
-    .flow,.details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
-    article{padding:1rem;border:1px solid #dbe4f0;border-radius:.75rem;background:white}
-    .tag{color:#2356ff;font-size:.75rem;font-weight:bold;text-transform:uppercase}
-    p,li{color:#475569}
-    .layers{display:grid;gap:.65rem;margin:0;padding:0;list-style:none}
-    .layers li{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.7fr);gap:1rem;align-items:center;padding:1rem;border:1px solid #dbe4f0;border-radius:.75rem;background:#fff}
-    .layers h3{margin:0 0 .25rem}
-    .layers p{margin:0}
-    .connector{color:#2356ff;font-weight:700}
-    .stages{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
-    .stages li{padding:.5rem .75rem;border-radius:.6rem;background:#2356ff;color:#fff;font-weight:700}
-    .stages li+li:before{content:"→";margin-right:.5rem;color:#f2c14e}
-    .not-built{padding:1rem;border-left:4px solid #f2c14e}
-    @media(max-width:700px){.flow,.details,.runtime-grid,.layers li{grid-template-columns:1fr}}
-    @media(prefers-color-scheme:dark){
-      :root{color:#e2e8f0;background:#0f172a}
-      article,.layers li{background:#172033;border-color:#334155}
-      h1,h2,h3{color:#f8fafc}
-      p,li{color:#cbd5e1}
-      .inactive{color:#cbd5e1;background:#334155;border-color:#64748b}
-      .stages li{color:#fff}
-    }
+    body{margin:0;background:var(--bg);color:var(--text)}
+    a{color:var(--blue)}
+    .toolbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem max(5%,calc((100% - 72rem)/2));border-bottom:1px solid var(--border);background:var(--surface)}
+    .brand{display:inline-flex;align-items:center;gap:.55rem;color:var(--text);font-size:1.2rem;font-weight:700;text-decoration:none}
+    .brand img{width:36px;height:36px}
+    .toolbar-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}
+    .toolbar-actions a,.toolbar-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:2.5rem;padding:.45rem .8rem;border:1px solid var(--border);border-radius:.65rem;background:var(--surface);color:var(--text);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+    .toolbar-actions a:hover,.toolbar-actions button:hover{border-color:var(--blue);color:var(--blue)}
+    main{width:min(76rem,100%);margin:0 auto;padding:clamp(1rem,3vw,2rem)}
+    h1,h2,h3,h4{color:var(--text);line-height:1.2}
+    p,li{color:var(--muted)}
+    .hero,.panel{margin:0 0 1.25rem;padding:clamp(1rem,3vw,1.5rem);border:1px solid var(--border);border-radius:1rem;background:var(--surface);box-shadow:0 4px 18px rgba(15,23,42,.045)}
+    .eyebrow{margin:0 0 .4rem;color:var(--blue);font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+    .hero h1{margin:0;font-size:clamp(1.8rem,4vw,2.7rem)}
+    .hero>p:not(.eyebrow){max-width:60rem}
+    .hero>p.current-state{max-width:none;width:100%;border-left:0}
+    .status-legend{display:flex;flex-wrap:wrap;gap:.5rem}
+    .status-legend span{padding:.35rem .65rem;border:1px solid var(--border);border-radius:999px;font-size:.78rem;font-weight:800}
+    .status-legend small{font-weight:400}
+    .status-live{color:#166534;background:#dcfce7;border-color:#86efac!important}
+    .status-simulated{color:#854d0e;background:#fef3c7;border-color:#fde047!important}
+    .status-inactive{color:#475569;background:#e2e8f0;border-color:#cbd5e1!important}
+    .status-planned{color:#6d28d9;background:#ede9fe;border-color:#c4b5fd!important}
+    :root[data-theme="dark"] .status-inactive{color:#cbd5e1;background:#334155}
+    .current-state,.callout{margin:1rem 0 0;padding:.8rem 1rem;border-left:4px solid var(--gold);border-radius:.4rem;background:var(--surface-alt)}
+    .callout{border-left:0}
+    .back-to-top{position:fixed;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));z-index:40;display:grid;place-items:center;width:3.25rem;height:3.25rem;border:2px solid currentColor;border-radius:50%;background:transparent;color:var(--blue);box-shadow:0 4px 16px rgba(15,23,42,.25);text-decoration:none;transition:transform .2s ease}
+    .back-to-top svg{width:1.35rem;height:1.35rem}
+    .back-to-top:hover{transform:translateY(-3px)}
+    .back-to-top:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+    .jumps{display:flex;flex-wrap:wrap;gap:.55rem;margin:0 0 1.25rem}
+    .jumps a{padding:.45rem .8rem;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:.88rem;font-weight:700;text-decoration:none}
+    .jumps a:hover{border-color:var(--blue);color:var(--blue)}
+    .section-heading{margin-bottom:1rem}
+    .section-heading h2{margin:0 0 .4rem;font-size:1.25rem}
+    .section-heading p{max-width:60rem;margin:0}
+    .stack{display:grid}
+    .layer{display:grid;grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);overflow:hidden;border:1px solid var(--border);border-radius:.85rem;background:var(--surface)}
+    .layer-title{display:flex;align-items:flex-start;gap:.7rem;padding:1rem;background:var(--layer-color)}
+    .users{--layer-color:var(--layer-users)}.hosting{--layer-color:var(--layer-hosting)}.frontend{--layer-color:var(--layer-frontend)}.backend{--layer-color:var(--layer-backend)}.data{--layer-color:var(--layer-data)}.external{--layer-color:var(--layer-external)}
+    .layer-number{display:grid;place-items:center;flex:0 0 1.8rem;width:1.8rem;height:1.8rem;border-radius:50%;background:var(--surface);color:var(--blue);font-size:.72rem;font-weight:800}
+    .layer-title h3{margin:0;font-size:1rem}
+    .layer-title p{margin:.25rem 0 0;font-size:.8rem}
+    .components{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));align-content:start;gap:.6rem;padding:.75rem}
+    .component{min-width:0;padding:.75rem;border:1px solid var(--border);border-radius:.65rem;background:var(--surface)}
+    .component-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.35rem}
+    .component h4{margin:0;font-size:.9rem}
+    .component p{margin:.35rem 0 0;font-size:.82rem;line-height:1.45;overflow-wrap:anywhere}
+    .component small{display:block;margin-top:.4rem;color:var(--muted);font-size:.72rem;overflow-wrap:anywhere}
+    .component code,.connector code,.stages code,.deploy-flow code,.runtime-flow code{overflow-wrap:anywhere}
+    .component-status{display:inline-flex;align-items:center;gap:.28rem;padding:.1rem .42rem;border:1px solid currentColor;border-radius:999px;font-size:.65rem;font-weight:800}
+    .component-status:before{width:.42rem;height:.42rem;border-radius:50%;background:currentColor;content:""}
+    .component-status.status-live{color:#166534;background:#dcfce7}
+    .component-status.status-simulated{color:#854d0e;background:#fef3c7}
+    .component-status.status-inactive{color:#475569;background:#e2e8f0}
+    .component-status.status-planned{color:#6d28d9;background:#ede9fe}
+    :root[data-theme="dark"] .component-status.status-inactive{color:#cbd5e1;background:#334155}
+    .connector{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;padding:.45rem .75rem;border-right:1px solid var(--border);border-left:1px solid var(--border);background:var(--surface-alt);font-size:.78rem}
+    .connector>span:first-child,.connector strong{color:var(--blue)}
+    .color-key{display:flex;flex-wrap:wrap;gap:.85rem;margin-top:1rem;font-size:.8rem}
+    .color-key span{display:inline-flex;align-items:center;gap:.35rem}
+    .color-key i{width:.8rem;height:.8rem;border:1px solid var(--border);border-radius:.2rem;background:var(--key)}
+    .key-users{--key:var(--layer-users)}.key-hosting{--key:var(--layer-hosting)}.key-frontend{--key:var(--layer-frontend)}.key-backend{--key:var(--layer-backend)}.key-data{--key:var(--layer-data)}.key-external{--key:var(--layer-external);border-style:dashed!important}
+    .stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:0;padding:0;list-style:none}
+    .stages li{padding:.9rem;border:1px solid var(--border);border-radius:.75rem;background:var(--surface-alt)}
+    .stages h3{margin:.35rem 0;font-size:.95rem}
+    .stages p{margin:0;font-size:.82rem}
+    .stage-number{color:var(--blue);font-size:.72rem;font-weight:800}
+    .deploy-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin:0;padding:0;list-style:none}
+    .deploy-flow li{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:.45rem;padding:.9rem;border:1px solid var(--border);border-radius:.75rem;background:var(--surface-alt)}
+    .deploy-flow h3{margin:0;font-size:.9rem}
+    .deploy-flow p{margin:0;font-size:.8rem;overflow-wrap:anywhere}
+    .deploy-state{display:inline-block;margin-top:auto;padding:.18rem .45rem;border-radius:999px;font-size:.68rem;font-weight:800}
+    .state-live{background:#dcfce7;color:#166534}.state-pending{background:#fff3cd;color:#854d0e}.state-previous{background:#e2e8f0;color:#475569}
+    .runtime-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+    .runtime-card{min-width:0;padding:1rem;border:1px solid var(--border);border-radius:.8rem;background:var(--surface-alt)}
+    .runtime-card h3{margin:0;font-size:1rem}
+    .runtime-flow{margin:.65rem 0 0;padding-left:1.35rem}
+    .runtime-flow li+li{margin-top:.55rem}
+    .runtime-card:last-child:nth-child(odd){grid-column:1/-1}
+    #not-built h2{margin:0 0 .5rem;font-size:1.2rem}
+    #not-built p,#not-built ul{margin:.5rem 0 0}
+    #not-built li+li{margin-top:.4rem}
+    @media(max-width:900px){.deploy-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){.layer{grid-template-columns:1fr}.layer-title{align-items:center}.stages{grid-template-columns:repeat(2,minmax(0,1fr))}.runtime-grid{grid-template-columns:1fr}.runtime-card:last-child:nth-child(odd){grid-column:auto}}
+    @media(max-width:520px){.toolbar{align-items:flex-start;flex-wrap:wrap;padding:.75rem 1rem}.toolbar-actions{width:100%;justify-content:flex-end}.jumps{gap:.4rem}.jumps a{padding:.4rem .6rem;font-size:.8rem}.stages,.deploy-flow{grid-template-columns:1fr}}
   </style>
+  <script>
+    (() => {
+      const savedTheme = localStorage.getItem("sertipy-project-theme");
+      document.documentElement.dataset.theme =
+        savedTheme === "light" || savedTheme === "dark"
+          ? savedTheme
+          : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    })();
+  </script>
 </head>
-<body>
+<body id="page-top">
+  <div class="toolbar">
+    <a class="brand" href="../"><img src="../static/logo.png" alt=""><span>SertiPy</span></a>
+    <div class="toolbar-actions">
+      <a href="../">← Back</a>
+      <button type="button" data-theme-toggle></button>
+    </div>
+  </div>
   <main>
-    <h1>SertiPy system architecture</h1>
-    <p>Organizers import participant CSV files; participants access issued certificates, and the public can verify certificate codes.</p>
-    <section aria-labelledby="flow-heading">
-      <h2 id="flow-heading">Request and data flow</h2>
-      <div class="flow">
-        <article><span class="tag">Presentation</span><h3>Browser</h3><p>Plain HTML templates, responsive CSS, and small JavaScript interactions.</p></article>
-        <article><span class="tag">Application</span><h3>Flask</h3><p>Authentication, admin and participant routes, public verification, and seminar JSON API.</p></article>
-        <article><span class="tag">Pipeline</span><h3>Six ordered stages</h3><p>Acquire → Validate → Clean → Process → Store → Serve.</p></article>
-        <article><span class="tag">Domain</span><h3>Python models</h3><p>Participant and Certificate objects normalize data and represent issued codes.</p></article>
-        <article><span class="tag">Persistence</span><h3>SQLite</h3><p>Accounts, seminars, certificates, delivery logs, password setup tokens, and pipeline runs.</p></article>
-        <article><span class="tag">Integrations</span><h3>HTTP APIs</h3><p>Brevo sends email; goQR returns QR images. Automated tests mock network calls.</p></article>
+    <header class="hero">
+      <p class="eyebrow">System design</p>
+      <h1>SertiPy system architecture</h1>
+      <p>SertiPy helps seminar organizers import participant lists and issue PDF certificates, gives participants a place to access their certificates, and lets the public verify certificate codes.</p>
+      <div class="status-legend" aria-label="Architecture component status">
+        <span class="status-live">Live <small>built and running</small></span>
+        <span class="status-inactive">Inactive <small>set up, not switched on</small></span>
+        <span class="status-simulated">Simulated <small>stands in for a real service</small></span>
+        <span class="status-planned">Planned <small>not built yet</small></span>
       </div>
+      <p class="current-state"><strong>Deployment:</strong> SertiPy is deployed and live on Render. CSV imports default to sandbox mode; disable it for real Brevo sending.</p>
+    </header>
+
+    <nav class="jumps" aria-label="On this page">
+      <a href="#architecture-layers">Layers</a>
+      <a href="#processing-pipeline">Processing pipeline</a>
+      <a href="#build-deployment">Build and deployment</a>
+      <a href="#runtime-flows">Runtime flows</a>
+      <a href="#not-built">Not built yet</a>
+    </nav>
+
+    <section class="panel" id="architecture-layers">
+      <div class="section-heading"><h2>Layers, from users down to external services</h2><p>Each card names a real SertiPy role, page, code module, table, or service. The connector strip explains how neighboring layers communicate.</p></div>
+      <div class="stack">
+        <article class="layer users">
+          <div class="layer-title"><span class="layer-number">01</span><div><h3>Users</h3><p>Browser on a phone or computer</p></div></div>
+          <div class="components">
+            <div class="component"><div class="component-heading"><h4>Administrator</h4><span class="component-status status-live">Live</span></div><p>Manages seminars, participants, certificate generation, delivery logs, and pipeline runs.</p><small><code>admin</code> role</small></div>
+            <div class="component"><div class="component-heading"><h4>Participant</h4><span class="component-status status-live">Live</span></div><p>Signs in to view and download their seminar certificates.</p><small><code>participant</code> role</small></div>
+            <div class="component"><div class="component-heading"><h4>Public visitor</h4><span class="component-status status-live">Live</span></div><p>Checks whether a certificate code is valid without signing in.</p><small>Public verification</small></div>
+          </div>
+        </article>
+        <div class="connector"><span aria-hidden="true">↓</span><strong>HTTPS</strong><span>Pages and forms · JSON requests under <code>/api</code></span></div>
+        <article class="layer hosting">
+          <div class="layer-title"><span class="layer-number">02</span><div><h3>Hosting and delivery</h3><p>Public app and web server</p></div></div>
+          <div class="components">
+            <div class="component"><div class="component-heading"><h4>Render web service</h4><span class="component-status status-live">Live</span></div><p>Hosts the public SertiPy application on the free tier.</p><small>Free filesystem is ephemeral</small></div>
+            <div class="component"><div class="component-heading"><h4>Gunicorn</h4><span class="component-status status-live">Live</span></div><p>Starts the Flask application as the deployed web server.</p><small><code>gunicorn app:app</code></small></div>
+          </div>
+        </article>
+        <div class="connector"><span aria-hidden="true">↓</span><strong>Render serves</strong><span>HTML pages, CSS, JavaScript, and static assets</span></div>
+        <article class="layer frontend">
+          <div class="layer-title"><span class="layer-number">03</span><div><h3>Frontend</h3><p>Jinja templates · HTML · CSS · small JavaScript</p></div></div>
+          <div class="components">
+            <div class="component"><div class="component-heading"><h4>Public pages</h4><span class="component-status status-live">Live</span></div><p>Landing page, login, password setup, and certificate verification.</p><small><code>templates/landing.html</code> · <code>auth.html</code> · <code>verify.html</code></small></div>
+            <div class="component"><div class="component-heading"><h4>Admin console</h4><span class="component-status status-live">Live</span></div><p>Events, participants, batch generator, delivery logs, and pipeline runs.</p><small><code>templates/admin/</code></small></div>
+            <div class="component"><div class="component-heading"><h4>Participant pages</h4><span class="component-status status-live">Live</span></div><p>Dashboard, certificate list, profile, and participant verification.</p><small><code>templates/participant/</code></small></div>
+            <div class="component"><div class="component-heading"><h4>Shared UI</h4><span class="component-status status-live">Live</span></div><p>Responsive styles, small interactions, and self-hosted Inter fonts.</p><small><code>static/</code> · no JavaScript framework</small></div>
+          </div>
+        </article>
+        <div class="connector"><span aria-hidden="true">↓</span><strong>HTTP</strong><span>Form submissions · session cookie · JSON API requests</span></div>
+        <article class="layer backend">
+          <div class="layer-title"><span class="layer-number">04</span><div><h3>Backend</h3><p>Flask · Python</p></div></div>
+          <div class="components">
+            <div class="component"><div class="component-heading"><h4>App and routes</h4><span class="component-status status-live">Live</span></div><p>App factory, authentication, admin, participant, public information, and REST API routes.</p><small><code>app.py</code> · <code>routes/</code></small></div>
+            <div class="component"><div class="component-heading"><h4>Certificate pipeline</h4><span class="component-status status-live">Live</span></div><p>Six ordered stages with per-stage counts, errors, status, and elapsed-time logs.</p><small><code>pipeline/stages.py</code> · <code>pipeline/run.py</code></small></div>
+            <div class="component"><div class="component-heading"><h4>Domain models</h4><span class="component-status status-live">Live</span></div><p>Participant normalization and certificate code behavior.</p><small><code>models/</code></small></div>
+            <div class="component"><div class="component-heading"><h4>Certificate PDF service</h4><span class="component-status status-live">Live</span></div><p>Builds downloadable PDF certificates with a verification link and an optional QR image.</p><small><code>services/certificate.py</code></small></div>
+            <div class="component"><div class="component-heading"><h4>Email delivery client</h4><span class="component-status status-live">Live</span></div><p>Real Brevo sending has been tested on the deployed app. CSV imports default to sandbox mode.</p><small><code>services/mailer.py</code></small></div>
+          </div>
+        </article>
+        <div class="connector"><span aria-hidden="true">↓</span><strong>SQL queries</strong><span>Parameterized statements through the SQLite connection</span></div>
+        <article class="layer data">
+          <div class="layer-title"><span class="layer-number">05</span><div><h3>Data</h3><p>SQLite tables</p></div></div>
+          <div class="components">
+            <div class="component"><div class="component-heading"><h4>Accounts and seminars</h4><span class="component-status status-live">Live</span></div><p><code>users</code> · <code>seminars</code></p></div>
+            <div class="component"><div class="component-heading"><h4>Certificates and delivery</h4><span class="component-status status-live">Live</span></div><p><code>certificates</code> · <code>deliveries</code></p></div>
+            <div class="component"><div class="component-heading"><h4>Pipeline and password setup</h4><span class="component-status status-live">Live</span></div><p><code>pipeline_runs</code> · <code>password_setup_tokens</code> · <code>password_setup_limits</code></p></div>
+          </div>
+        </article>
+        <div class="connector"><span aria-hidden="true">↓</span><strong>Backend integrations use HTTPS</strong><span>External calls originate from Python services; the database does not call APIs</span></div>
+        <article class="layer external">
+          <div class="layer-title"><span class="layer-number">06</span><div><h3>External APIs</h3><p>Services called by the Flask app</p></div></div>
+          <div class="components">
+            <div class="component"><div class="component-heading"><h4>Brevo email API</h4><span class="component-status status-live">Live</span></div><p>Real email delivery has been tested on the deployed app. CSV imports default to sandbox mode.</p><small><code>api.brevo.com/v3/smtp/email</code></small></div>
+            <div class="component"><div class="component-heading"><h4>goQR image API</h4><span class="component-status status-live">Live</span></div><p>Provides QR images for certificate verification. If unavailable, the PDF still shows the verification code and link.</p><small><code>api.qrserver.com</code></small></div>
+          </div>
+        </article>
+      </div>
+      <div class="color-key" aria-label="Layer color legend"><span><i class="key-users"></i>Users</span><span><i class="key-hosting"></i>Hosting</span><span><i class="key-frontend"></i>Frontend</span><span><i class="key-backend"></i>Backend</span><span><i class="key-data"></i>Data</span><span><i class="key-external"></i>External service</span></div>
     </section>
-    <section aria-labelledby="layers-heading">
-      <h2 id="layers-heading">Layered architecture and connections</h2>
-      <ol class="layers">
-        <li><div><h3>Users</h3><p>Administrators, participants, and public certificate viewers.</p></div><p class="connector">HTTPS pages and JSON requests</p></li>
-        <li><div><h3>Hosting and delivery</h3><p>Render, Gunicorn, and the Flask application. Current workspace changes are not deployed yet.</p></div><p class="connector">HTML, CSS, JavaScript, and JSON</p></li>
-        <li><div><h3>Frontend</h3><p>Flask templates, responsive CSS, small JavaScript interactions, and self-hosted Inter fonts.</p></div><p class="connector">HTTP requests to Flask routes</p></li>
-        <li><div><h3>Backend</h3><p>Flask app, route modules, pipeline stages, models, mailer, and certificate services.</p></div><p class="connector">Parameterized SQL queries</p></li>
-        <li><div><h3>Data</h3><p>SQLite: users, seminars, certificates, deliveries, pipeline runs, password setup tokens, and setup limits.</p></div><p class="connector">HTTPS from backend services</p></li>
-        <li><div><h3>External APIs and payments</h3><p>Brevo email (API key and verified sender), goQR image API (no key), and no payment provider because seminars are free.</p></div></li>
+
+    <section class="panel" id="processing-pipeline">
+      <div class="section-heading"><h2>Processing pipeline</h2><p>Admins run the stages in order from the batch generator or with <code>python -m pipeline.run</code>. Every stage records its input/output counts, errors, status, and elapsed time in <code>pipeline_runs</code>.</p></div>
+      <ol class="stages">
+        <li><span class="stage-number">01</span><h3>Acquire</h3><p>Read the uploaded CSV and require <code>name</code> and <code>email</code> columns.</p></li>
+        <li><span class="stage-number">02</span><h3>Validate</h3><p>Reject blank names and invalid email addresses with line-specific reasons.</p></li>
+        <li><span class="stage-number">03</span><h3>Clean</h3><p>Normalize participant details and skip duplicate email addresses.</p></li>
+        <li><span class="stage-number">04</span><h3>Process</h3><p>Create Participant and Certificate objects with unique seminar codes.</p></li>
+        <li><span class="stage-number">05</span><h3>Store</h3><p>Save participant accounts and certificates in SQLite, avoiding duplicate records.</p></li>
+        <li><span class="stage-number">06</span><h3>Serve</h3><p>Read back saved certificate details for downstream display and delivery.</p></li>
       </ol>
     </section>
-    <section aria-labelledby="processing-heading">
-      <h2 id="processing-heading">Processing pipeline</h2>
-      <ol class="stages"><li>Acquire</li><li>Validate</li><li>Clean</li><li>Process</li><li>Store</li><li>Serve</li></ol>
-      <p>Invalid rows are rejected with reasons during validation; each stage logs counts, errors, status, and elapsed time.</p>
-    </section>
-    <section aria-labelledby="boundaries-heading">
-      <h2 id="boundaries-heading">Deployment boundaries</h2>
-      <ul>
-        <li>Render free-tier storage is ephemeral; a restart or redeploy can remove SQLite data.</li>
-        <li>Sample accounts and records are loaded by <code>python -m scripts.seed</code>.</li>
-        <li>Seminars are free, and the system has no payment flow.</li>
-      </ul>
-    </section>
-    <section aria-labelledby="legend-heading">
-      <h2 id="legend-heading">Status legend</h2>
-      <div class="status-list">
-        <span class="live">Live</span>
-        <span class="simulated">Simulated</span>
-        <span class="inactive">Inactive</span>
-        <span class="planned">Planned</span>
-      </div>
-      <p><strong>Live:</strong> Flask, SQLite, PDF generation, password setup, verification, and APIs. <strong>Simulated:</strong> email and delivery status until a verified Brevo sender is configured. <strong>Inactive:</strong> payments. <strong>Planned:</strong> no additional external service is currently planned.</p>
-    </section>
-    <section aria-labelledby="deployment-flow-heading">
-      <h2 id="deployment-flow-heading">Build and deployment pipeline</h2>
-      <ol>
-        <li><strong>Local development — Active:</strong> Python virtual environment and Flask development server; rerun the latest suite before submission.</li>
-        <li><strong>GitHub — Pending:</strong> commit and push current workspace changes to <code>main</code>.</li>
-        <li><strong>Render — Previous revision:</strong> build uses <code>pip install -r requirements.txt</code>; start uses <code>gunicorn app:app</code>.</li>
-        <li><strong>Live URL — Update required:</strong> redeploy and verify current API and pages. SQLite is ephemeral on the free tier.</li>
+
+    <section class="panel" id="build-deployment">
+      <div class="section-heading"><h2>Build and deployment</h2><p>The deployed SertiPy application is maintained in GitHub and served publicly by Render.</p></div>
+      <ol class="deploy-flow">
+        <li><h3>Local development</h3><p>Run Flask and the unittest suite from the project environment.</p><span class="deploy-state state-live">Ready</span></li>
+        <li><h3>GitHub repository</h3><p>Source repository for the deployed SertiPy application.</p><span class="deploy-state state-live">Connected</span></li>
+        <li><h3>Render web service</h3><p><code>pip install -r requirements.txt</code><br><code>gunicorn app:app</code></p><span class="deploy-state state-live">Live service</span></li>
+        <li><h3>Live URL</h3><p><a href="https://seminar-certificate-generator.onrender.com/">seminar-certificate-generator.onrender.com</a></p><span class="deploy-state state-live">Public URL</span></li>
       </ol>
+      <p class="callout">Render's free filesystem is ephemeral. SQLite demo data can be lost when the service restarts or redeploys.</p>
     </section>
-    <p class="not-built"><strong>Status colors:</strong> green is Live, amber is Simulated, gray is Inactive, and purple is Planned. <strong>Diagram colors:</strong> blue represents application/API flow, yellow marks external services, and gray marks stored data. <strong>Not built:</strong> payments. Persistent Render storage and a successful real Brevo send have not been demonstrated.</p>
-    <section aria-labelledby="flows-heading">
-      <h2 id="flows-heading">Key runtime flows</h2>
+
+    <section class="panel" id="runtime-flows">
+      <div class="section-heading"><h2>Key runtime flows</h2><p>These flows describe currently implemented SertiPy actions.</p></div>
       <div class="runtime-grid">
-        <article>
-          <h3>1. Import and issue certificates</h3>
-          <ol>
-            <li>The admin uploads CSV data and chooses a seminar.</li>
-            <li>The pipeline runs Acquire → Validate → Clean → Process → Store → Serve.</li>
-            <li>SQLite stores participants and certificates and logs delivery records.</li>
-            <li>The pipeline page shows counts, errors, status, and elapsed time.</li>
-          </ol>
-        </article>
-        <article>
-          <h3>2. Verify a certificate</h3>
-          <ol>
-            <li>The visitor enters or scans a certificate code.</li>
-            <li>The browser calls <code>GET /api/certificates/{code}</code>.</li>
-            <li>Flask executes a parameterized SQLite query.</li>
-            <li>The API returns public certificate data or a JSON 404 error.</li>
-          </ol>
-        </article>
+        <article class="runtime-card"><h3>1. Admin imports a CSV and issues certificates</h3><ol class="runtime-flow"><li>The admin signs in, chooses a seminar, and uploads a participant CSV in the batch generator.</li><li>The admin-only <code>POST /import</code> route runs Acquire, Validate, Clean, Process, Store, and Serve.</li><li>SQLite stores new participants and certificates; each pipeline stage writes a run record.</li><li>The route creates certificate PDFs and records delivery status. CSV email delivery uses sandbox mode by default; live sending uses the tested Brevo integration when selected.</li><li>The admin reviews results in the pipeline and delivery-log pages.</li></ol></article>
+        <article class="runtime-card"><h3>2. Participant signs in and downloads a certificate</h3><ol class="runtime-flow"><li>The participant opens the password setup link or signs in with their existing account at <code>/login</code>.</li><li>Flask checks the account and opens the participant dashboard.</li><li>The dashboard queries certificates associated with that participant's user ID.</li><li>When the participant downloads a PDF, Flask checks certificate ownership and generates the PDF with a verification code and QR image when available.</li></ol></article>
+        <article class="runtime-card"><h3>3. Public visitor verifies a certificate</h3><ol class="runtime-flow"><li>The visitor enters a code on <code>/verify</code> or follows the certificate's verification link.</li><li>Flask runs a parameterized query joining certificates, users, and seminars.</li><li>The page displays the certificate details if the code exists, or not-found feedback if it does not.</li><li>Integrations can also request <code>GET /api/certificates/{code}</code> for a JSON result.</li></ol></article>
       </div>
+    </section>
+
+    <section class="panel" id="not-built">
+      <h2>Not built yet</h2>
+      <p>These boundaries are intentional or still need validation:</p>
+      <ul><li>Persistent database storage on Render's free tier; its filesystem is ephemeral.</li></ul>
+      <p><strong>Status colors:</strong> green is Live, gray is Inactive, amber is Simulated, and purple is Planned. <strong>Layer colors:</strong> neutral is Users, blue is Hosting, green is Frontend, warm peach is Backend, yellow is Data, and outlined white is an External service.</p>
     </section>
   </main>
+  <a class="back-to-top" href="#page-top" aria-label="Back to top" title="Back to top">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg>
+  </a>
+  <script src="../static/project.js" defer></script>
 </body>
 </html>

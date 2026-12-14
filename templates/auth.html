@@ -1,41 +1,99 @@
 {% extends "base.html" %}
 
+{% block title %}Log in | SertiPy{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="/static/auth.css">
+{% endblock %}
+
 {% block content %}
-  <form class="box auth" method="post" action="/login">
-    {{ csrf() }}
-    <img src="/static/logo.png" alt="">
+  <section class="login-layout" aria-label="SertiPy account access">
+    <aside class="login-story">
+      <a class="login-brand" href="/">
+        <img src="/static/logo.png" alt="">
+        <span>SertiPy</span>
+      </a>
+      <div class="login-story-copy">
+        <p class="login-eyebrow">Seminar certificates, made simple</p>
+        <h1>Celebrate learning.<br><span>Share the achievement.</span></h1>
+        <p class="login-story-description">A clear, reliable way for organizers to issue seminar certificates and for participants to access and verify them.</p>
+        <ul class="login-highlights">
+          <li><span>01</span> Create certificates from participant lists</li>
+          <li><span>02</span> Download certificates from your account</li>
+          <li><span>03</span> Verify a certificate with its unique code</li>
+        </ul>
+      </div>
+      <nav class="login-resource-links" aria-label="Project information">
+        <a href="/architecture">System architecture</a>
+        <a href="/compare">Compare versions</a>
+      </nav>
+    </aside>
 
-    <h1>Log in to your SertiPy account</h1>
-    <p>Log in to see your certificates.</p>
+    <div class="login-form-panel">
+      <div class="login-form-stack">
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        <div class="flash-messages" aria-live="polite">
+          {% for message in messages %}<p class="flash-message">{{ message }}</p>{% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
 
-    <label for="email">Email</label>
-    <input id="email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required>
+        <div class="box auth">
+          <div class="auth-header">
+            <img src="/static/logo.png" alt="">
+            <h2>Log in to your SertiPy account</h2>
+            <p class="auth-intro">Use the account provided by your seminar organizer.</p>
+          </div>
 
-    <label for="pw">Password</label>
-    <div class="pw">
-      <input
-        id="pw"
-        type="password"
-        name="password"
-        autocomplete="current-password"
-        required
-      >
-      <button type="button" id="eye" aria-label="Show password" aria-pressed="false">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>
-          <circle cx="12" cy="12" r="3"/>
-          <path id="slash" d="M4 4l16 16" visibility="hidden"/>
-        </svg>
-      </button>
+          <form class="auth-form" method="post" action="/login">
+            {{ csrf() }}
+            <label for="email">Email</label>
+            <input id="email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required>
+
+            <label for="pw">Password</label>
+            <div class="pw">
+              <input
+                id="pw"
+                type="password"
+                name="password"
+                autocomplete="current-password"
+                required
+              >
+              <button type="button" id="eye" aria-label="Show password" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                  <path id="slash" d="M4 4l16 16" visibility="hidden"/>
+                </svg>
+              </button>
+            </div>
+
+            <button class="full" type="submit">Log in</button>
+          </form>
+
+          <p class="auth-help">
+            Need to set or reset your password?
+            <a href="/password-setup">Get a setup link</a>
+          </p>
+
+          {% if sample_accounts %}
+          <section class="sample-logins" aria-labelledby="sample-logins-heading">
+            <p id="sample-logins-heading"><strong>Sample accounts</strong></p>
+            <div class="sample-login-actions">
+              {% for account in sample_accounts %}
+              <form class="sample-login-form" method="post" action="/login/demo">
+                {{ csrf() }}
+                <input type="hidden" name="role" value="{{ account.role }}">
+                <button type="submit">{{ account.label }}</button>
+              </form>
+              {% endfor %}
+            </div>
+          </section>
+          {% endif %}
+        </div>
+      </div>
     </div>
-
-    <button class="full">Log in</button>
-
-    <p>
-      Need to set or reset your password?
-      <a href="/password-setup">Get a setup link</a>
-    </p>
-  </form>
+  </section>
 
   <script src="/static/js/password.js"></script>
 {% endblock %}

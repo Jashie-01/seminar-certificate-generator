@@ -1,0 +1,77 @@
+.login-page-layout{background:#f5f7fb}
+.login-page-layout main{width:100%;max-width:none;margin:0;padding:0}
+.login-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);min-height:100vh}
+.login-story{display:flex;flex-direction:column;justify-content:space-between;gap:3rem;padding:clamp(2rem,6vw,6rem);background:#172033;color:#fff}
+.login-brand{display:inline-flex;align-items:center;gap:.8rem;width:max-content;color:#fff;text-decoration:none;font-size:1.75rem;font-weight:700}
+.login-brand img{width:64px;height:64px}
+.login-story-copy{width:min(100%,38rem);margin:auto 0}
+.login-eyebrow{margin:0 0 .75rem;color:#2356ff;font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.login-eyebrow{color:#f2c14e}
+.login-story h1{margin:0;color:#fff;font-size:clamp(2.2rem,4.7vw,4rem);line-height:1.08;letter-spacing:-.04em}
+.login-story h1 span{color:#f2c14e}
+.login-story-description{max-width:34rem;margin:1.25rem 0 0;color:#d4dbea;font-size:1.05rem}
+.login-highlights{display:grid;gap:.85rem;margin:2rem 0 0;padding:0;list-style:none}
+.login-highlights li{display:flex;align-items:center;gap:.8rem;color:#f8fafc}
+.login-highlights li span{display:grid;place-items:center;flex:0 0 2.1rem;width:2.1rem;height:2.1rem;border:1px solid rgba(242,193,78,.6);border-radius:.6rem;color:#f2c14e;font-size:.78rem;font-weight:700}
+.login-page-layout .login-resource-links{display:flex;flex-wrap:wrap;gap:.75rem;padding:0;border:0;background:transparent}
+.login-resource-links a{padding:.45rem .8rem;border:1px solid rgba(242,193,78,.65);border-radius:.6rem;color:#fff;text-decoration:none;font-size:.9rem;font-weight:600}
+.login-resource-links a:hover,.login-resource-links a:focus-visible{background:rgba(242,193,78,.12);border-color:#f2c14e;color:#f2c14e}
+.login-resource-links a:focus-visible{outline:2px solid #f2c14e;outline-offset:3px}
+.login-form-panel{display:grid;place-items:center;padding:clamp(1.25rem,5vw,4rem);background:#f5f7fb}
+.login-form-stack{width:min(100%,29rem)}
+.login-form-stack .flash-messages{margin:0 0 1rem}
+.login-page-layout .auth{width:100%;max-width:none;margin:0;padding:clamp(1.5rem,4vw,2.5rem);border:1px solid #e2e8f0;border-radius:1rem;background:#fff;box-shadow:0 12px 40px rgba(15,23,42,.08)}
+.auth-header{text-align:center}
+.auth-header img{display:block;width:56px;height:56px;margin:0 auto 1rem}
+.auth h2{margin:0;color:#0f172a;font-size:clamp(1.5rem,3vw,2rem);line-height:1.2;text-align:center}
+.auth .auth-intro{margin:.65rem 0 1.5rem;color:#475569}
+.auth label{display:block;margin:.9rem 0 .35rem;color:#0f172a;font-weight:600}
+.auth input:not([type=checkbox]){min-height:3rem;margin:.35rem 0 .75rem;padding:.7rem .8rem;border-color:#cbd5e1;border-radius:.65rem;background:#fff}
+.auth input:focus{border-color:#2356ff;outline:3px solid rgba(35,86,255,.15)}
+.auth .pw button{color:#475569}
+.auth .full{min-height:3rem;margin:1rem 0 .75rem;border-color:#2356ff;border-radius:.65rem;background:#2356ff;color:#fff;font-weight:700}
+.auth .full:hover{border-color:#1948e8;background:#1948e8}
+.auth .auth-help{margin:1rem 0 0;padding-top:1rem;border-top:1px solid #e2e8f0;color:#475569;font-size:.9rem}
+.auth .auth-help a{font-weight:700;text-underline-offset:.2em}
+.auth .sample-logins{margin-top:1.25rem}
+.sample-logins>p{margin:0 0 .6rem;color:#0f172a;font-size:.9rem;text-align:left}
+.sample-login-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.sample-login-form{margin:0}
+.sample-login-actions button{min-width:6.25rem;border-color:#2356ff;border-radius:.6rem;background:#fff;color:#2356ff}
+.sample-login-actions button:hover{background:#eef3ff}
+.sample-login-actions button:focus-visible{outline:3px solid rgba(35,86,255,.25);outline-offset:2px}
+@media(min-width:761px) and (max-height:820px){
+  .login-story{gap:1.25rem;padding:clamp(1.5rem,4vw,3rem)}
+  .login-brand{font-size:1.55rem}
+  .login-brand img{width:56px;height:56px}
+  .login-story h1{font-size:clamp(2.3rem,3.8vw,3.25rem)}
+  .login-story-description{margin-top:.8rem;font-size:1rem}
+  .login-highlights{gap:.55rem;margin-top:1.15rem}
+  .login-highlights li{gap:.65rem}
+  .login-highlights li span{flex-basis:1.8rem;width:1.8rem;height:1.8rem}
+  .login-resource-links a{padding:.35rem .65rem}
+  .login-form-panel{padding:clamp(1rem,3vw,2rem)}
+  .login-page-layout .auth{padding:clamp(1.25rem,2.5vw,1.75rem)}
+  .auth-header img{width:44px;height:44px;margin-bottom:.65rem}
+  .auth h2{font-size:clamp(1.45rem,2.6vw,1.75rem)}
+  .auth .auth-intro{margin:.5rem 0 1rem}
+  .auth label{margin:.6rem 0 .25rem}
+  .auth input:not([type=checkbox]){min-height:2.7rem;margin:.25rem 0 .5rem;padding:.55rem .75rem}
+  .auth .full{min-height:2.7rem;margin:.7rem 0 .4rem}
+  .auth .auth-help{margin:.75rem 0 0;padding-top:.75rem}
+  .auth .sample-logins{margin-top:.85rem}
+  .sample-logins>p{margin-bottom:.45rem}
+}
+@media(max-width:760px){
+  .login-layout{grid-template-columns:1fr}
+  .login-story{min-height:0;gap:2rem;padding:clamp(1.5rem,7vw,3rem)}
+  .login-story-copy{margin:0}
+  .login-story h1{font-size:clamp(2rem,8vw,3rem)}
+  .login-form-panel{padding:clamp(1.5rem,7vw,3rem) 1rem}
+}
+@media(max-width:420px){
+  .login-highlights{gap:.7rem;margin-top:1.5rem}
+  .login-highlights li{align-items:flex-start;font-size:.9rem}
+  .login-highlights li span{flex-basis:1.8rem;width:1.8rem;height:1.8rem}
+  .login-page-layout .auth{padding:1.35rem}
+}

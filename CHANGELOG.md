@@ -7,6 +7,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added a circular Back to top control to the landing, Architecture, and Compare pages and the standalone Architecture document.
 - Added Participant and Certificate domain models, six logged pipeline stages, and public Architecture and Compare pages.
 - Added API authentication status handling and focused model, stage, API, and pipeline error tests.
 - Added a Render Blueprint and expanded README coverage for architecture, APIs, configuration, sample data, testing, and course topics.
@@ -47,6 +48,10 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Expanded the Architecture page into a detailed layered system map with component statuses, connection labels, pipeline stages, deployment flow, and runtime flows; synchronized the standalone document.
+- Clarified that SertiPy is deployed on Render, marked the tested Brevo integration as live while noting the CSV sandbox default, and removed payment references from the Architecture page.
+- Restored labeled light/dark theme toggles with saved preferences on the Architecture and Compare pages.
+- Reworked the login page with a responsive split layout, Architecture and Compare links, guarded sample-account shortcuts, and inline login feedback.
 - Changed certificate PDF filenames to use a sanitized seminar title.
 - Changed certificate previews from an HTML mockup to the actual generated PDF in the reusable modal, with page-fit zoom and background scroll locking.
 - Shortened the printed certificate footer to show the code and QR verification instruction; retained a manual-code fallback if QR generation fails.

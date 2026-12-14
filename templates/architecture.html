@@ -6,131 +6,286 @@
 {% endblock %}
 
 {% block content %}
-<section class="project-page">
+<section class="project-page architecture-page">
   <header class="project-heading">
     <p class="project-eyebrow">System design</p>
-    <h1>SertiPy architecture</h1>
-    <p>Flask routes connect the participant and organizer interfaces to the certificate pipeline, domain models, database, and external services.</p>
+    <h1>SertiPy system architecture</h1>
+    <p>SertiPy helps seminar organizers import participant lists and issue PDF certificates, gives participants a place to access their certificates, and lets the public verify certificate codes.</p>
+    <div class="status-legend" role="list" aria-label="Architecture component status">
+      <span class="status-badge status-live" role="listitem">Live <span>built and running</span></span>
+      <span class="status-badge status-inactive" role="listitem">Inactive <span>set up, not switched on</span></span>
+      <span class="status-badge status-simulated" role="listitem">Simulated <span>stands in for a real service</span></span>
+      <span class="status-badge status-planned" role="listitem">Planned <span>not built yet</span></span>
+    </div>
+    <p class="architecture-current-state"><strong>Deployment:</strong> SertiPy is deployed and live on Render. CSV imports default to sandbox mode; disable it for real Brevo sending.</p>
   </header>
 
-  <section class="project-panel" aria-labelledby="architecture-flow-heading">
-    <h2 id="architecture-flow-heading">Request and data flow</h2>
-    <div class="architecture-flow">
-      <article class="architecture-node">
-        <span class="architecture-label">Presentation</span>
-        <h3>Browser</h3>
-        <p>Plain HTML templates, responsive CSS, and small JavaScript interactions.</p>
+  <nav class="architecture-jumps" aria-label="On this page">
+    <a href="#architecture-layers">Layers</a>
+    <a href="#processing-pipeline">Processing pipeline</a>
+    <a href="#build-deployment">Build and deployment</a>
+    <a href="#runtime-flows">Runtime flows</a>
+    <a href="#not-built">Not built yet</a>
+  </nav>
+
+  <section class="project-panel architecture-panel" id="architecture-layers" aria-labelledby="architecture-layers-heading">
+    <div class="architecture-section-heading">
+      <h2 id="architecture-layers-heading">Layers, from users down to external services</h2>
+      <p>Each card names a real SertiPy role, page, code module, table, or service. The connector strip explains how neighboring layers communicate.</p>
+    </div>
+
+    <div class="architecture-stack">
+      <article class="architecture-layer layer-users" aria-labelledby="layer-users-heading">
+        <div class="architecture-layer-title">
+          <span class="architecture-layer-number">01</span>
+          <div><h3 id="layer-users-heading">Users</h3><p>Browser on a phone or computer</p></div>
+        </div>
+        <div class="architecture-components">
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Administrator</h4><span class="component-status status-live">Live</span></div>
+            <p>Manages seminars, participants, certificate generation, delivery logs, and pipeline runs.</p>
+            <small><code>admin</code> role</small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Participant</h4><span class="component-status status-live">Live</span></div>
+            <p>Signs in to view and download their seminar certificates.</p>
+            <small><code>participant</code> role</small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Public visitor</h4><span class="component-status status-live">Live</span></div>
+            <p>Checks whether a certificate code is valid without signing in.</p>
+            <small>Public verification</small>
+          </div>
+        </div>
       </article>
-      <div class="architecture-arrow" aria-hidden="true">→</div>
-      <article class="architecture-node">
-        <span class="architecture-label">Application</span>
-        <h3>Flask routes</h3>
-        <p>Admin, participant, authentication, public verification, and seminar API routes validate requests.</p>
+      <div class="architecture-connector"><span aria-hidden="true">↓</span><strong>HTTPS</strong><span>Pages and forms · JSON requests under <code>/api</code></span></div>
+
+      <article class="architecture-layer layer-hosting" aria-labelledby="layer-hosting-heading">
+        <div class="architecture-layer-title">
+          <span class="architecture-layer-number">02</span>
+          <div><h3 id="layer-hosting-heading">Hosting and delivery</h3><p>Public app and web server</p></div>
+        </div>
+        <div class="architecture-components">
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Render web service</h4><span class="component-status status-live">Live</span></div>
+            <p>Hosts the public SertiPy application on the free tier.</p>
+            <small>Free filesystem is ephemeral</small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Gunicorn</h4><span class="component-status status-live">Live</span></div>
+            <p>Starts the Flask application as the deployed web server.</p>
+            <small><code>gunicorn app:app</code></small>
+          </div>
+        </div>
       </article>
-      <div class="architecture-arrow" aria-hidden="true">→</div>
-      <article class="architecture-node">
-        <span class="architecture-label">Processing</span>
-        <h3>Certificate pipeline</h3>
-        <p>Acquire → Validate → Clean → Process → Store → Serve.</p>
+      <div class="architecture-connector"><span aria-hidden="true">↓</span><strong>Render serves</strong><span>HTML pages, CSS, JavaScript, and static assets</span></div>
+
+      <article class="architecture-layer layer-frontend" aria-labelledby="layer-frontend-heading">
+        <div class="architecture-layer-title">
+          <span class="architecture-layer-number">03</span>
+          <div><h3 id="layer-frontend-heading">Frontend</h3><p>Jinja templates · HTML · CSS · small JavaScript</p></div>
+        </div>
+        <div class="architecture-components">
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Public pages</h4><span class="component-status status-live">Live</span></div>
+            <p>Landing page, login, password setup, and certificate verification.</p>
+            <small><code>templates/landing.html</code> · <code>auth.html</code> · <code>verify.html</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Admin console</h4><span class="component-status status-live">Live</span></div>
+            <p>Events, participants, batch generator, delivery logs, and pipeline runs.</p>
+            <small><code>templates/admin/</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Participant pages</h4><span class="component-status status-live">Live</span></div>
+            <p>Dashboard, certificate list, profile, and participant verification.</p>
+            <small><code>templates/participant/</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Shared UI</h4><span class="component-status status-live">Live</span></div>
+            <p>Responsive styles, small interactions, and self-hosted Inter fonts.</p>
+            <small><code>static/</code> · no JavaScript framework</small>
+          </div>
+        </div>
+      </article>
+      <div class="architecture-connector"><span aria-hidden="true">↓</span><strong>HTTP</strong><span>Form submissions · session cookie · JSON API requests</span></div>
+
+      <article class="architecture-layer layer-backend" aria-labelledby="layer-backend-heading">
+        <div class="architecture-layer-title">
+          <span class="architecture-layer-number">04</span>
+          <div><h3 id="layer-backend-heading">Backend</h3><p>Flask · Python</p></div>
+        </div>
+        <div class="architecture-components">
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>App and routes</h4><span class="component-status status-live">Live</span></div>
+            <p>App factory, authentication, admin, participant, public information, and REST API routes.</p>
+            <small><code>app.py</code> · <code>routes/</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Certificate pipeline</h4><span class="component-status status-live">Live</span></div>
+            <p>Six ordered stages with per-stage counts, errors, status, and elapsed-time logs.</p>
+            <small><code>pipeline/stages.py</code> · <code>pipeline/run.py</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Domain models</h4><span class="component-status status-live">Live</span></div>
+            <p>Participant normalization and certificate code behavior.</p>
+            <small><code>models/</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Certificate PDF service</h4><span class="component-status status-live">Live</span></div>
+            <p>Builds downloadable PDF certificates with a verification link and an optional QR image.</p>
+            <small><code>services/certificate.py</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Email delivery client</h4><span class="component-status status-live">Live</span></div>
+            <p>Real Brevo sending has been tested on the deployed app. CSV imports default to sandbox mode.</p>
+            <small><code>services/mailer.py</code></small>
+          </div>
+        </div>
+      </article>
+      <div class="architecture-connector"><span aria-hidden="true">↓</span><strong>SQL queries</strong><span>Parameterized statements through the SQLite connection</span></div>
+
+      <article class="architecture-layer layer-data" aria-labelledby="layer-data-heading">
+        <div class="architecture-layer-title">
+          <span class="architecture-layer-number">05</span>
+          <div><h3 id="layer-data-heading">Data</h3><p>SQLite tables</p></div>
+        </div>
+        <div class="architecture-components">
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Accounts and seminars</h4><span class="component-status status-live">Live</span></div>
+            <p><code>users</code> · <code>seminars</code></p>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Certificates and delivery</h4><span class="component-status status-live">Live</span></div>
+            <p><code>certificates</code> · <code>deliveries</code></p>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Pipeline and password setup</h4><span class="component-status status-live">Live</span></div>
+            <p><code>pipeline_runs</code> · <code>password_setup_tokens</code> · <code>password_setup_limits</code></p>
+          </div>
+        </div>
+      </article>
+      <div class="architecture-connector"><span aria-hidden="true">↓</span><strong>Backend integrations use HTTPS</strong><span>External calls originate from Python services; the database does not call APIs</span></div>
+
+      <article class="architecture-layer layer-external" aria-labelledby="layer-external-heading">
+        <div class="architecture-layer-title">
+          <span class="architecture-layer-number">06</span>
+          <div><h3 id="layer-external-heading">External APIs</h3><p>Services called by the Flask app</p></div>
+        </div>
+        <div class="architecture-components">
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Brevo email API</h4><span class="component-status status-live">Live</span></div>
+            <p>Real email delivery has been tested on the deployed app. CSV imports default to sandbox mode.</p>
+            <small><code>api.brevo.com/v3/smtp/email</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>goQR image API</h4><span class="component-status status-live">Live</span></div>
+            <p>Provides QR images for certificate verification. If unavailable, the PDF still shows the verification code and link.</p>
+            <small><code>api.qrserver.com</code></small>
+          </div>
+        </div>
       </article>
     </div>
-    <div class="architecture-flow architecture-flow-secondary">
-      <article class="architecture-node">
-        <span class="architecture-label">Domain</span>
-        <h3>Participant and Certificate</h3>
-        <p>Model normalized participant data and issue unique certificate codes.</p>
-      </article>
-      <div class="architecture-arrow" aria-hidden="true">↕</div>
-      <article class="architecture-node">
-        <span class="architecture-label">Persistence</span>
-        <h3>SQLite</h3>
-        <p>Stores accounts, seminars, certificates, deliveries, password setup tokens, and pipeline stage logs.</p>
-      </article>
-      <div class="architecture-arrow" aria-hidden="true">↕</div>
-      <article class="architecture-node">
-        <span class="architecture-label">Integrations</span>
-        <h3>External HTTP services</h3>
-        <p>Brevo sends email and goQR provides certificate QR images. Tests mock both services.</p>
-      </article>
+
+    <div class="architecture-color-key" aria-label="Layer color legend">
+      <span><i class="key-users"></i>Users</span>
+      <span><i class="key-hosting"></i>Hosting</span>
+      <span><i class="key-frontend"></i>Frontend</span>
+      <span><i class="key-backend"></i>Backend</span>
+      <span><i class="key-data"></i>Data</span>
+      <span><i class="key-external"></i>External service</span>
     </div>
   </section>
 
-  <section class="project-panel" aria-labelledby="architecture-layers-heading">
-    <h2 id="architecture-layers-heading">Layered architecture and connections</h2>
-    <ol class="architecture-layers">
-      <li><div><h3>Users</h3><p>Administrators, participants, and public certificate viewers.</p></div><p class="layer-connection">HTTPS pages and JSON requests</p></li>
-      <li><div><h3>Hosting and delivery</h3><p>Render runs Gunicorn and Flask. The current service is on an earlier deployed revision; this workspace still needs a deploy.</p></div><p class="layer-connection">HTML, CSS, JavaScript, and JSON</p></li>
-      <li><div><h3>Frontend</h3><p>Flask templates, responsive CSS, small JavaScript interactions, and self-hosted Inter fonts.</p></div><p class="layer-connection">HTTP requests to Flask routes</p></li>
-      <li><div><h3>Backend</h3><p><code>app.py</code>, route modules, pipeline stages, domain models, mailer, and certificate services.</p></div><p class="layer-connection">Parameterized SQL queries</p></li>
-      <li><div><h3>Data</h3><p>SQLite tables: users, seminars, certificates, deliveries, pipeline_runs, password_setup_tokens, and password_setup_limits.</p></div><p class="layer-connection">HTTPS requests from backend services</p></li>
-      <li><div><h3>External APIs and payments</h3><p>Brevo transactional email (API key and verified sender), goQR certificate images (no key), and no payment provider because seminars are free.</p></div></li>
+  <section class="project-panel architecture-panel" id="processing-pipeline" aria-labelledby="processing-pipeline-heading">
+    <div class="architecture-section-heading">
+      <h2 id="processing-pipeline-heading">Processing pipeline</h2>
+      <p>Admins run the stages in order from the batch generator or with <code>python -m pipeline.run</code>. Every stage records its input/output counts, errors, status, and elapsed time in <code>pipeline_runs</code>.</p>
+    </div>
+    <ol class="architecture-stage-grid">
+      <li><span class="stage-number">01</span><h3>Acquire</h3><p>Read the uploaded CSV and require <code>name</code> and <code>email</code> columns.</p></li>
+      <li><span class="stage-number">02</span><h3>Validate</h3><p>Reject blank names and invalid email addresses with line-specific reasons.</p></li>
+      <li><span class="stage-number">03</span><h3>Clean</h3><p>Normalize participant details and skip duplicate email addresses.</p></li>
+      <li><span class="stage-number">04</span><h3>Process</h3><p>Create Participant and Certificate objects with unique seminar codes.</p></li>
+      <li><span class="stage-number">05</span><h3>Store</h3><p>Save participant accounts and certificates in SQLite, avoiding duplicate records.</p></li>
+      <li><span class="stage-number">06</span><h3>Serve</h3><p>Read back saved certificate details for downstream display and delivery.</p></li>
     </ol>
   </section>
 
-  <section class="project-panel" aria-labelledby="processing-diagram-heading">
-    <h2 id="processing-diagram-heading">Processing pipeline</h2>
-    <ol class="stage-flow">
-      <li>Acquire</li><li>Validate</li><li>Clean</li><li>Process</li><li>Store</li><li>Serve</li>
+  <section class="project-panel architecture-panel" id="build-deployment" aria-labelledby="build-deployment-heading">
+    <div class="architecture-section-heading">
+      <h2 id="build-deployment-heading">Build and deployment</h2>
+      <p>The deployed SertiPy application is maintained in GitHub and served publicly by Render.</p>
+    </div>
+    <ol class="architecture-deploy-flow">
+      <li>
+        <h3>Local development</h3>
+        <p>Run Flask and the unittest suite from the project environment.</p>
+        <span class="deployment-state state-live">Ready</span>
+      </li>
+      <li>
+        <h3>GitHub repository</h3>
+        <p>Source repository for the deployed SertiPy application.</p>
+        <span class="deployment-state state-live">Connected</span>
+      </li>
+      <li>
+        <h3>Render web service</h3>
+        <p><code>pip install -r requirements.txt</code><br><code>gunicorn app:app</code></p>
+        <span class="deployment-state state-live">Live service</span>
+      </li>
+      <li>
+        <h3>Live URL</h3>
+        <p><a href="https://seminar-certificate-generator.onrender.com/">seminar-certificate-generator.onrender.com</a></p>
+        <span class="deployment-state state-live">Public URL</span>
+      </li>
     </ol>
-    <p>Invalid rows are rejected with a reason during validation; stage counts, errors, status, and elapsed time are recorded.</p>
+    <p class="architecture-callout">Render's free filesystem is ephemeral. SQLite demo data can be lost when the service restarts or redeploys.</p>
   </section>
 
-  <section class="project-panel architecture-notes" aria-labelledby="architecture-boundaries-heading">
-    <h2 id="architecture-boundaries-heading">Deployment boundaries</h2>
+  <section class="project-panel architecture-panel" id="runtime-flows" aria-labelledby="runtime-flows-heading">
+    <div class="architecture-section-heading">
+      <h2 id="runtime-flows-heading">Key runtime flows</h2>
+      <p>These flows describe currently implemented SertiPy actions.</p>
+    </div>
+    <div class="architecture-runtime-grid">
+      <article class="architecture-runtime-card">
+        <h3>1. Admin imports a CSV and issues certificates</h3>
+        <ol class="runtime-flow">
+          <li>The admin signs in, chooses a seminar, and uploads a participant CSV in the batch generator.</li>
+          <li>The admin-only <code>POST /import</code> route runs Acquire, Validate, Clean, Process, Store, and Serve.</li>
+          <li>SQLite stores new participants and certificates; each pipeline stage writes a run record.</li>
+          <li>The route creates certificate PDFs and records delivery status. CSV email delivery uses sandbox mode by default; live sending uses the tested Brevo integration when selected.</li>
+          <li>The admin reviews results in the pipeline and delivery-log pages.</li>
+        </ol>
+      </article>
+      <article class="architecture-runtime-card">
+        <h3>2. Participant signs in and downloads a certificate</h3>
+        <ol class="runtime-flow">
+          <li>The participant opens the password setup link or signs in with their existing account at <code>/login</code>.</li>
+          <li>Flask checks the account and opens the participant dashboard.</li>
+          <li>The dashboard queries certificates associated with that participant's user ID.</li>
+          <li>When the participant downloads a PDF, Flask checks certificate ownership and generates the PDF with a verification code and QR image when available.</li>
+        </ol>
+      </article>
+      <article class="architecture-runtime-card">
+        <h3>3. Public visitor verifies a certificate</h3>
+        <ol class="runtime-flow">
+          <li>The visitor enters a code on <code>/verify</code> or follows the certificate's verification link.</li>
+          <li>Flask runs a parameterized query joining certificates, users, and seminars.</li>
+          <li>The page displays the certificate details if the code exists, or not-found feedback if it does not.</li>
+          <li>Integrations can also request <code>GET /api/certificates/{code}</code> for a JSON result.</li>
+        </ol>
+      </article>
+    </div>
+  </section>
+
+  <section class="project-panel architecture-not-built" id="not-built" aria-labelledby="not-built-heading">
+    <h2 id="not-built-heading">Not built yet</h2>
+    <p>These boundaries are intentional or still need validation:</p>
     <ul>
-      <li>Flask serves the web pages and JSON seminar API from the same application.</li>
-      <li>SQLite is suitable for the Render free-tier demo, but its filesystem is ephemeral and data may be lost after a restart or redeploy.</li>
-      <li>Seminars are free. The application does not collect payments.</li>
-      <li>Email uses Brevo's HTTP API rather than SMTP, and QR generation uses goQR.</li>
+      <li>Persistent database storage on Render's free tier; its filesystem is ephemeral.</li>
     </ul>
+    <p><strong>Status colors:</strong> green is Live, gray is Inactive, amber is Simulated, and purple is Planned. <strong>Layer colors:</strong> neutral is Users, blue is Hosting, green is Frontend, warm peach is Backend, yellow is Data, and outlined white is an External service.</p>
   </section>
-
-  <section class="project-panel" aria-labelledby="architecture-status-heading">
-    <h2 id="architecture-status-heading">Status legend</h2>
-    <div class="status-legend" role="list" aria-label="Architecture component status">
-      <span class="status-badge status-live" role="listitem">Live</span>
-      <span class="status-badge status-simulated" role="listitem">Simulated</span>
-      <span class="status-badge status-inactive" role="listitem">Inactive</span>
-      <span class="status-badge status-planned" role="listitem">Planned</span>
-    </div>
-    <p><strong>Live:</strong> Flask, SQLite, PDF certificates, password setup, verification, and APIs.</p>
-    <p><strong>Simulated:</strong> delivery status and email behavior until a verified Brevo sender is configured.</p>
-    <p><strong>Inactive:</strong> payments are not enabled. <strong>Planned:</strong> no additional external service is currently planned.</p>
-  </section>
-
-  <section class="project-panel" aria-labelledby="build-deployment-heading">
-    <h2 id="build-deployment-heading">Build and deployment pipeline</h2>
-    <ol class="runtime-flow">
-      <li><strong>Local development — Active:</strong> Python virtual environment and Flask development server; rerun the latest suite before submission.</li>
-      <li><strong>GitHub — Pending:</strong> the current workspace changes must be committed and pushed to <code>main</code>.</li>
-      <li><strong>Render — Previous revision:</strong> build uses <code>pip install -r requirements.txt</code> and starts <code>gunicorn app:app</code>.</li>
-      <li><strong>Live URL — Update required:</strong> redeploy and verify the current API and pages. Free-tier SQLite storage is ephemeral.</li>
-    </ol>
-  </section>
-
-  <section class="project-panel" aria-labelledby="runtime-flows-heading">
-    <h2 id="runtime-flows-heading">Key runtime flows</h2>
-    <div class="runtime-flow-grid">
-      <article>
-        <h3>1. Import and issue certificates</h3>
-        <ol class="runtime-flow">
-          <li>The admin uploads CSV data and chooses a seminar.</li>
-          <li>Acquire, Validate, Clean, Process, Store, and Serve run in order.</li>
-          <li>SQLite stores participants and certificates and logs delivery records.</li>
-          <li>The admin reviews pipeline counts and delivery status.</li>
-        </ol>
-      </article>
-      <article>
-        <h3>2. Verify a certificate</h3>
-        <ol class="runtime-flow">
-          <li>The visitor enters or scans a certificate code.</li>
-          <li>The page calls <code>GET /api/certificates/{code}</code>.</li>
-          <li>Flask runs a parameterized SQLite query.</li>
-          <li>The page displays verified or not-found feedback.</li>
-        </ol>
-      </article>
-    </div>
-  </section>
-  <p class="architecture-not-built"><strong>Status colors:</strong> green is Live, amber is Simulated, gray is Inactive, and purple is Planned. <strong>Diagram colors:</strong> blue marks application/API flow, yellow marks external services, and gray marks persisted data. <strong>Not built:</strong> payments; persistent storage on Render; confirmed real Brevo sending is not yet demonstrated.</p>
 </section>
 {% endblock %}

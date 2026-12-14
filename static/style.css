@@ -213,6 +213,10 @@ a.btn:not(.ghost){color:var(--on)}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;padding:0;list-style-position:inside}
 footer{padding:1rem 5%;text-align:center}
 html{scroll-behavior:smooth}.links{flex-wrap:wrap}
+.back-to-top{position:fixed;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));z-index:40;display:grid;place-items:center;width:3.25rem;height:3.25rem;border:2px solid currentColor;border-radius:50%;background:transparent;color:var(--project-blue,#2356ff);box-shadow:0 4px 16px rgba(15,23,42,.25);text-decoration:none;transition:transform .2s ease}
+.back-to-top svg{width:1.35rem;height:1.35rem}
+.back-to-top:hover{transform:translateY(-3px)}
+.back-to-top:focus-visible{outline:3px solid #f2c14e;outline-offset:3px}
 .auth{width:100%;max-width:430px;margin:1.5rem auto;padding:2rem}
 .auth>img{display:block;width:64px;margin:auto}.auth h1,.auth p{text-align:center;margin:.4rem 0}.auth h1{font-size:1.5rem}
 .auth label{display:block;font-weight:600;margin-top:.9rem}.auth small{color:#4b5563}

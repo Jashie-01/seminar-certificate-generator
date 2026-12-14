@@ -18,13 +18,38 @@
     <link rel="stylesheet" href="/static/landing.css">
     {% endif %}
     {% block page_styles %}{% endblock %}
+    {% if view in ['architecture', 'compare'] %}
+    <script>
+      (() => {
+        const savedTheme = localStorage.getItem("sertipy-project-theme");
+        if (savedTheme === "light" || savedTheme === "dark") {
+          document.documentElement.dataset.theme = savedTheme;
+        } else {
+          document.documentElement.dataset.theme =
+            window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+      })();
+    </script>
+    {% endif %}
   </head>
 
-  <body class="{{ 'admin' if adm else 'landing-page' }}" data-view="{{ view }}">
+  <body id="page-top" class="{{ 'login-page-layout' if view == 'login' else 'project-page-layout' if view in ['architecture', 'compare'] else 'admin' if adm else 'landing-page' }}" data-view="{{ view }}">
     {% macro csrf() %}
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     {% endmacro %}
 
+    {% if view in ['architecture', 'compare'] %}
+    <div class="project-toolbar">
+      <a class="project-brand" href="/">
+        <img src="/static/logo.png" alt="">
+        <span>SertiPy</span>
+      </a>
+      <div class="project-toolbar-actions">
+        <a class="project-back" href="/">← Back</a>
+        <button class="project-theme-toggle" type="button" data-theme-toggle></button>
+      </div>
+    </div>
+    {% elif view != 'login' %}
     <header{% if not g.user and view != 'landing' %} class="public-header"{% endif %}>
       <a class="brand" href="/">
         <img src="/static/logo.png" alt="">
@@ -144,10 +169,12 @@
     </nav>
     {% endif %}
     {% endif %}
+    {% endif %}
 
     {% block hero %}{% endblock %}
 
     <main>
+      {% if view != 'login' %}
       {% with messages = get_flashed_messages() %}
       {% if messages %}
       <div class="flash-messages" aria-live="polite">
@@ -155,10 +182,12 @@
       </div>
       {% endif %}
       {% endwith %}
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
 
     {% block footer %}
+    {% if view not in ['architecture', 'compare'] %}
     {% if adm %}
     <footer>
       SertiPy ·
@@ -205,8 +234,20 @@
     </footer>
 
     {% endif %}
+    {% endif %}
     {% endblock %}
 
+    {% if view in ['landing', 'architecture', 'compare'] %}
+    <a class="back-to-top" href="#page-top" aria-label="Back to top" title="Back to top">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 19V5m-7 7 7-7 7 7"/>
+      </svg>
+    </a>
+    {% endif %}
+
+    {% if view in ['architecture', 'compare'] %}
+    <script src="/static/project.js" defer></script>
+    {% endif %}
     {% block scripts %}{% endblock %}
 
   </body>

@@ -137,12 +137,50 @@ class WebTests(unittest.TestCase):
 
     def test_architecture_and_compare_pages_are_public(self):
         for path, marker in (
-            ("/architecture", b"SertiPy architecture"),
+            ("/architecture", b"SertiPy system architecture"),
             ("/compare", b"AI draft vs. engineered SertiPy"),
         ):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
             self.assertIn(marker, response.data)
+            self.assertIn(b'data-theme-toggle', response.data)
+            self.assertIn(b'project-back', response.data)
+            self.assertIn(b'href="#page-top"', response.data)
+            self.assertIn(b'aria-label="Back to top"', response.data)
+            self.assertNotIn(b'public-header', response.data)
+            self.assertNotIn(b'landing-footer', response.data)
+
+    def test_architecture_page_describes_required_layers_and_workflows(self):
+        response = self.client.get("/architecture")
+        self.assertEqual(response.status_code, 200)
+        for marker in (
+            b"Users",
+            b"Hosting and delivery",
+            b"Frontend",
+            b"Backend",
+            b"Data",
+            b"External APIs",
+            b"Brevo email API",
+            b"Real email delivery has been tested on the deployed app",
+            b"SertiPy is deployed and live on Render",
+            b"Acquire",
+            b"Validate",
+            b"Clean",
+            b"Process",
+            b"Store",
+            b"Serve",
+            b"Participant signs in and downloads a certificate",
+            b"Public visitor verifies a certificate",
+            b"Not built yet",
+            b"Source repository for the deployed SertiPy application",
+            b"Connected",
+            b"Live service",
+        ):
+            self.assertIn(marker, response.data)
+        self.assertNotIn(b"payment", response.data.lower())
+        self.assertNotIn(b"Recent changes in this workspace", response.data)
+        self.assertNotIn(b"Pending for current changes", response.data)
+        self.assertNotIn(b"Push to deploy", response.data)
 
     def test_resend_all(self):
         self.client.post(
@@ -363,6 +401,8 @@ class WebTests(unittest.TestCase):
         home = self.client.get("/")
         self.assertNotIn(b"<nav>", home.data)
         self.assertIn(b"/static/landing.css", home.data)
+        self.assertIn(b'href="#page-top"', home.data)
+        self.assertIn(b'aria-label="Back to top"', home.data)
         self.assertIn(b'href="/verify"', home.data)
         self.assertNotIn(b'class="verification-form"', home.data)
         landing_nav = home.data.split(b'<nav id="landing-nav"', 1)[1].split(
@@ -890,6 +930,11 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'href="/password-setup"', login_page.data)
         self.assertNotIn(b'href="/register"', login_page.data)
         self.assertIn(b'action="/login"', login_page.data)
+        self.assertIn(b'class="login-layout"', login_page.data)
+        self.assertIn(b'name="email"', login_page.data)
+        self.assertIn(b'name="password"', login_page.data)
+        self.assertIn(b'href="/architecture"', login_page.data)
+        self.assertIn(b'href="/compare"', login_page.data)
 
         response = self.client.post(
             "/register",
@@ -908,6 +953,48 @@ class WebTests(unittest.TestCase):
         ).fetchone()
         con.close()
         self.assertIsNone(participant)
+
+    def test_sample_login_buttons_are_local_debug_only(self):
+        self.client.application.config["DEBUG"] = True
+        with patch.dict(
+            os.environ,
+            {
+                "RENDER": "",
+                "SEED_ADMIN_PASSWORD": "",
+                "SEED_PARTICIPANT_PASSWORD": "",
+            },
+        ):
+            local = self.client.get("/login")
+            self.assertIn(b'action="/login/demo"', local.data)
+            self.assertIn(b'name="role"', local.data)
+            self.assertNotIn(b'Test1234!', local.data)
+            response = self.client.post("/login/demo", data={"role": "admin"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/")
+
+        with self.client.session_transaction() as browser_session:
+            browser_session.clear()
+        with patch.dict(os.environ, {"RENDER": "true"}):
+            deployed = self.client.get("/login")
+            blocked = self.client.post("/login/demo", data={"role": "admin"})
+        self.assertNotIn(b'action="/login/demo"', deployed.data)
+        self.assertEqual(blocked.status_code, 404)
+
+    def test_login_error_message_stays_in_form_panel(self):
+        self.client.post(
+            "/login", data={"email": "missing@example.com", "password": "wrong"}
+        )
+        response = self.client.get("/login")
+        page = response.data
+        layout_position = page.index(b'class="login-layout"')
+        stack_position = page.index(b'class="login-form-stack"')
+        message_position = page.index(b"Wrong email or password.")
+        form_position = page.index(b'class="box auth"')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(layout_position, stack_position)
+        self.assertLess(stack_position, message_position)
+        self.assertLess(message_position, form_position)
 
     def test_verify_code_navigation_targets_dedicated_page(self):
         self.client.post(
