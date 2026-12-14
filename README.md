@@ -230,11 +230,11 @@ python -m unittest discover -s tests -v
 
 The current source has 82 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, and mocked external calls.
 
-The main-branch screenshot below records an earlier run of **79 tests passing in 33.438 seconds**:
+The main-branch screenshot below shows the latest recorded run of **82 tests passing in 29.675 seconds**:
 
-![Main-branch test run showing 79 tests and OK](./docs/test-results.png)
+![Main-branch test run showing 82 tests and OK](./docs/test-results.png)
 
-The latest recorded run passed **82 tests in 22.382 seconds**. Its summary is in [docs/test-results.txt](./docs/test-results.txt). The screenshot above is an earlier successful 79-test run; run times vary between executions.
+The result summary is also available in [docs/test-results.txt](./docs/test-results.txt). Run times vary between executions.
 
 The AI-slop branch screenshot records 11 passing tests:
 
@@ -260,7 +260,7 @@ The earlier draft is preserved on `ai-slop` and must never be deployed. The `/co
 | Accessibility | Basic markup | Labels, status roles, and keyboard-friendly controls |
 | Responsiveness | Less consistent layouts | Mobile breakpoints for tables and screenshot pairs |
 | Performance | Repeated uncached work | Cached QR fetches and focused database queries |
-| Tests | 11 tests passed in its branch-specific suite | 82 tests passed in 22.382 seconds in the latest recorded run |
+| Tests | 11 tests passed in its branch-specific suite | 82 tests passed in 29.675 seconds in the latest recorded run |
 | Documentation | Minimal | README, pipeline guide, architecture page, and compare page |
 
 ## AI usage disclosure
