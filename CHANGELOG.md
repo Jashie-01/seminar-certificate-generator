@@ -48,6 +48,9 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Replaced the previous test-results record with the latest 82-test passing result and clarified that the existing test screenshot shows an earlier 79-test run.
+- Removed the run date from the test-results summary and aligned README test instructions with its concise format.
+- Constrained Compare page test-evidence screenshots to the result column width.
 - Expanded the Architecture page into a detailed layered system map with component statuses, connection labels, pipeline stages, deployment flow, and runtime flows; synchronized the standalone document.
 - Clarified that SertiPy is deployed on Render, marked the tested Brevo integration as live while noting the CSV sandbox default, and removed payment references from the Architecture page.
 - Restored labeled light/dark theme toggles with saved preferences on the Architecture and Compare pages.

@@ -17,6 +17,9 @@
 .architecture-not-built{padding:1rem;border-left:4px solid #f2c14e;color:#475569}
 .comparison-table-wrap{overflow-x:auto}
 .comparison-table{width:100%;min-width:42rem;border-collapse:collapse}
+.test-evidence-table{table-layout:fixed}
+.test-evidence-table thead th:first-child,.comparison-table.test-evidence-table tbody th{width:6rem}
+.test-evidence-image{display:block;width:100%;max-width:100%;height:auto;margin-top:.5rem}
 .comparison-table th,.comparison-table td{padding:.75rem;text-align:left;vertical-align:top;border-bottom:1px solid #e2e8f0}
 .comparison-table thead th{color:#0f172a;background:#f8fafc}
 .comparison-table tbody th{width:20%;color:#0f172a}
