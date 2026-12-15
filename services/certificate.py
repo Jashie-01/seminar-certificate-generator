@@ -131,9 +131,23 @@ def make_pdf(
     email="",
     signatories=None,
     signature_pngs=None,
+    certificate_type="participation",
 ):
     if signatories and len(signatories) > 2:
         raise ValueError("Certificates support at most two signatories.")
+    if certificate_type not in {"participation", "appearance"}:
+        raise ValueError("Unsupported certificate type.")
+
+    certificate_heading = (
+        "OF APPEARANCE"
+        if certificate_type == "appearance"
+        else "OF PARTICIPATION"
+    )
+    certificate_template = (
+        "for attending {event_title}, held on {event_date}"
+        if certificate_type == "appearance"
+        else template
+    )
 
     pdf = FPDF("L", "mm", "A4")
     pdf.add_font("Inter", "", os.path.join(FONT_DIR, "Inter-Regular.ttf"))
@@ -169,7 +183,7 @@ def make_pdf(
     line(24, "CERTIFICATE", 48, "B", content_x, content_width, 22)
     line(
         46,
-        "OF PARTICIPATION",
+        certificate_heading,
         17,
         x=content_x,
         width=content_width,
@@ -216,7 +230,7 @@ def make_pdf(
         7,
         latin(
             fill(
-                template,
+                certificate_template,
                 {
                     "participant_name": name,
                     "email": email,

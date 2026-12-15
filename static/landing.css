@@ -522,7 +522,7 @@
 .landing-page .certificate-actions .btn {
   width: 100%;
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .landing-page .certificate-verify-button {

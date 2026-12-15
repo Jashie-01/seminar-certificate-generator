@@ -29,6 +29,52 @@ class ExternalApiTests(unittest.TestCase):
             "not-a-date",
         )
 
+    def test_certificate_of_appearance_uses_attendance_wording(self):
+        with patch("services.certificate.FPDF") as pdf_class, patch(
+            "services.certificate.get_qr", return_value=None
+        ):
+            pdf_mock = pdf_class.return_value
+            pdf_mock.get_string_width.return_value = 0
+            pdf_mock.get_y.return_value = 150
+            pdf_mock.output.return_value = b"%PDF-test"
+            output = certificate.make_pdf(
+                "Juan dela Cruz",
+                "Python Seminar",
+                "2026-12-01",
+                "CERT-1",
+                "http://example.test/verify",
+                template="for actively participating in {event_title}",
+                certificate_type="appearance",
+            )
+
+        cell_texts = [
+            call.args[2]
+            for call in pdf_mock.cell.call_args_list
+            if len(call.args) > 2
+        ]
+        body_texts = [
+            call.args[2]
+            for call in pdf_mock.multi_cell.call_args_list
+            if len(call.args) > 2
+        ]
+        self.assertTrue(output.startswith(b"%PDF"))
+        self.assertIn("OF APPEARANCE", cell_texts)
+        self.assertTrue(
+            any("for attending Python Seminar, held on December 1, 2026" in text
+                for text in body_texts)
+        )
+
+    def test_certificate_rejects_unknown_certificate_type(self):
+        with self.assertRaises(ValueError):
+            certificate.make_pdf(
+                "Juan dela Cruz",
+                "Python Seminar",
+                "2026-12-01",
+                "CERT-1",
+                "http://example.test/verify",
+                certificate_type="unknown",
+            )
+
     def test_qr_failure_still_makes_pdf(self):
         certificate._fetch_qr.cache_clear()
         with patch(

@@ -7,6 +7,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added an on-demand Certificate of Appearance download for participants alongside each issued participation certificate, with attendance wording and participant access tests.
 - Added a participant signature board with mouse, touchpad, and touch drawing; signatures are stored in SQLite and included in certificate previews and downloads.
 - Added a circular Back to top control to the landing, Architecture, and Compare pages and the standalone Architecture document.
 - Added Participant and Certificate domain models, six logged pipeline stages, and public Architecture and Compare pages.

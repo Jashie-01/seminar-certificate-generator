@@ -30,7 +30,8 @@
         {% endif %}
       </div>
       <div class="certificate-actions">
-        <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="{{ c.download_filename }}">Download PDF</a>
+        <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="{{ c.download_filename }}">Download Certificate of Participation</a>
+        <a class="btn ghost" href="/certificates/{{ c.code }}/appearance.pdf" download="{{ c.appearance_download_filename }}">Download Certificate of Appearance</a>
         <a class="btn certificate-verify-button" href="/verify?code={{ c.code }}#verify">View verification link</a>
       </div>
     </article>

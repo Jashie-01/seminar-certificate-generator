@@ -35,7 +35,10 @@
         <h3>{{ c.title }}</h3>
         <small>Issued {{ c.date }} · {{ c.hours|int }} hours</small>
       </div>
-      <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="{{ c.download_filename }}">Download PDF</a>
+      <div class="dashboard-recent-actions">
+        <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="{{ c.download_filename }}">Participation certificate</a>
+        <a class="btn ghost" href="/certificates/{{ c.code }}/appearance.pdf" download="{{ c.appearance_download_filename }}">Certificate of Appearance</a>
+      </div>
     </article>
     {% else %}
     <p>No certificates yet. They appear after an organizer issues them.</p>

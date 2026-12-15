@@ -18,9 +18,12 @@ from routes.common import CERTS, q, page
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
-def certificate_filename(title):
+def certificate_filename(title, certificate_type="participation"):
     safe_title = secure_filename(str(title or "")).strip("._-")
-    return f"{safe_title or 'seminar'}.pdf"
+    filename = safe_title or "seminar"
+    if certificate_type == "appearance":
+        return f"{filename}_Certificate_of_Appearance.pdf"
+    return f"{filename}.pdf"
 
 
 def init(app):
@@ -29,6 +32,9 @@ def init(app):
         for row in q(CERTS + " WHERE u.id=? ORDER BY s.date DESC", user_id):
             cert = dict(row)
             cert["download_filename"] = certificate_filename(cert["title"])
+            cert["appearance_download_filename"] = certificate_filename(
+                cert["title"], "appearance"
+            )
             certs.append(cert)
         return certs
 
@@ -118,7 +124,7 @@ def init(app):
             return page("participant_verify", code=code, cert=cert)
         return page("verify", code=code, cert=cert)
 
-    def certificate_response(code, disposition):
+    def certificate_response(code, disposition, certificate_type="participation"):
         cert = g.db.execute(CERTS + " WHERE c.code=?", (code,)).fetchone()
         if not cert:
             abort(404)
@@ -141,17 +147,22 @@ def init(app):
                 signature_pngs=signature_images_for_signatories(
                     g.db, signatories
                 ),
+                certificate_type=certificate_type,
             ),
             mimetype="application/pdf",
         )
         response.headers["Content-Disposition"] = (
-            f'{disposition}; filename="{certificate_filename(cert["title"])}"'
+            f'{disposition}; filename="{certificate_filename(cert["title"], certificate_type)}"'
         )
         return response
 
     @app.route("/certificates/<code>.pdf")
     def download(code):
         return certificate_response(code, "attachment")
+
+    @app.route("/certificates/<code>/appearance.pdf")
+    def download_appearance(code):
+        return certificate_response(code, "attachment", "appearance")
 
     @app.route("/certificates/<code>/preview")
     def certificate_preview(code):

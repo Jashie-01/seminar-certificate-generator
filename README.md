@@ -20,9 +20,9 @@ Intended users are seminar administrators, imported or registered participants, 
 
 - Admin login, profile editing, seminar management, participant management, and edit/delete controls.
 - CSV acquisition, validation, cleanup, certificate processing, SQLite storage, and a logged Serve stage.
-- PDF certificates with unique codes, QR verification, and self-hosted Inter fonts.
+- PDF certificates with unique codes, QR verification, and self-hosted Inter fonts; participants can also download a Certificate of Appearance for each issued seminar.
 - Brevo HTTP email delivery, delivery logs, and retry actions. Email is simulated when sandbox mode is enabled or live credentials are unavailable.
-- Participant password setup, profiles, certificate previews, and PDF downloads.
+- Participant password setup, profiles, certificate previews, and downloads for participation and appearance certificates. Both documents use the same event details, organizer signatures, and verification code.
 - An admin-only, responsive signature manager stores validated organizer and designated-signatory PNGs in SQLite and adds matching signatures to certificate previews, downloads, and emailed PDFs.
 - Public certificate verification and a JSON API used by the verification page.
 - Responsive Architecture and Compare pages.
@@ -229,9 +229,9 @@ Run the required suite:
 python -m unittest discover -s tests -v
 ```
 
-The current source has 89 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, admin-only signature persistence and PDF placement, and mocked external calls.
+The current source has 92 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, admin-only signature persistence and PDF placement, participant Certificate of Appearance downloads, and mocked external calls.
 
-The screenshot below records the previous captured run of 83 tests. The latest 89-test result is recorded in [docs/test-results.txt](./docs/test-results.txt):
+The screenshot below records the previous captured run of 83 tests. The latest 92-test result is recorded in [docs/test-results.txt](./docs/test-results.txt):
 
 ![Main-branch test run showing 83 tests and OK](./docs/test-results.png)
 
@@ -249,7 +249,7 @@ The live URL above was checked, but the latest workspace changes are not yet con
 
 ## AI Slop vs. engineered version
 
-The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The recorded branch-specific results are 11 passing tests on `ai-slop` and 89 passing tests in the latest run on the engineered version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
+The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The recorded branch-specific results are 11 passing tests on `ai-slop` and 92 passing tests in the latest run on the engineered version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
 
 | Area | AI draft | Engineered version |
 | --- | --- | --- |
@@ -261,7 +261,7 @@ The earlier draft is preserved on `ai-slop` and must never be deployed. The `/co
 | Accessibility | Basic markup | Labels, status roles, and keyboard-friendly controls |
 | Responsiveness | Less consistent layouts | Mobile breakpoints for tables and screenshot pairs |
 | Performance | Repeated uncached work | Cached QR fetches and focused database queries |
-| Tests | 11 tests passed in its branch-specific suite | 89 tests passed in the latest recorded run |
+| Tests | 11 tests passed in its branch-specific suite | 92 tests passed in the latest recorded run |
 | Documentation | Minimal | README, pipeline guide, architecture page, and compare page |
 
 ## AI usage disclosure

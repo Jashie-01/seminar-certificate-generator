@@ -1063,6 +1063,36 @@ class WebTests(unittest.TestCase):
             {"code": ["CERT-2026-SAMPLE01"]},
         )
 
+    def test_certificate_of_appearance_download_is_owner_only(self):
+        path = "/certificates/CERT-2026-SAMPLE01/appearance.pdf"
+        self.assertEqual(self.client.get(path).status_code, 403)
+
+        self.client.post(
+            "/login",
+            data={"email": "participant2@example.com", "password": "Test1234!"},
+        )
+        self.assertEqual(self.client.get(path).status_code, 403)
+
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        with patch(
+            "routes.participant.make_pdf", return_value=b"%PDF-appearance"
+        ) as make_pdf_mock:
+            response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, "application/pdf")
+        self.assertEqual(
+            response.headers["Content-Disposition"],
+            'attachment; filename="Python_Seminar_1_Certificate_of_Appearance.pdf"',
+        )
+        self.assertEqual(
+            make_pdf_mock.call_args.kwargs["certificate_type"],
+            "appearance",
+        )
+
     def test_certificate_preview_is_inline_and_accessible_to_owner(self):
         preview_url = "/certificates/CERT-2026-SAMPLE01/preview"
         self.assertEqual(self.client.get(preview_url).status_code, 403)
@@ -1292,6 +1322,14 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'class="btn certificate-verify-button"', certificates)
         self.assertIn(b'download="Python_Seminar_3.pdf"', certificates)
         self.assertIn(
+            b'href="/certificates/CERT-2026-SAMPLE03/appearance.pdf"',
+            certificates,
+        )
+        self.assertIn(
+            b'download="Python_Seminar_3_Certificate_of_Appearance.pdf"',
+            certificates,
+        )
+        self.assertIn(
             b'href="/verify?code=CERT-2026-SAMPLE03#verify"', certificates
         )
         self.assertIn(b'/static/js/modal.js', certificates)
@@ -1325,6 +1363,7 @@ class WebTests(unittest.TestCase):
         self.assertIn(b"Alex Smith", certificates)
         self.assertIn(b"Jamie Lee", certificates)
         self.assertIn(b"Sam Patel", certificates)
+        self.assertIn(b"Certificate of Appearance", certificates)
 
     def test_profile_is_available_in_participant_navigation(self):
         self.client.post(
