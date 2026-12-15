@@ -54,13 +54,22 @@ class DatabaseMigrationTests(unittest.TestCase):
                 """CREATE TABLE users(
                     id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
                     password TEXT NOT NULL, role TEXT NOT NULL, student_id TEXT DEFAULT '',
-                    college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE
+                    college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE,
+                    signature_png BLOB
                 )"""
             )
             legacy.execute(
-                "INSERT INTO users(name,email,password,role,student_id,college) "
-                "VALUES(?,?,?,?,?,?)",
-                ("Ari Sample", "ari@example.com", "hash", "participant", "PSU-123", "PSU"),
+                "INSERT INTO users(name,email,password,role,student_id,college,signature_png) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (
+                    "Ari Sample",
+                    "ari@example.com",
+                    "hash",
+                    "participant",
+                    "PSU-123",
+                    "PSU",
+                    b"old-participant-signature",
+                ),
             )
             legacy.commit()
             legacy.close()
@@ -74,9 +83,23 @@ class DatabaseMigrationTests(unittest.TestCase):
             con.close()
 
         self.assertNotIn("student_id", columns)
+        self.assertNotIn("signature_png", columns)
         self.assertEqual(participant["name"], "Ari Sample")
         self.assertEqual(participant["college"], "PSU")
         self.assertEqual(participant["active"], 1)
+
+    def test_database_stores_signatory_signatures_separately_from_users(self):
+        con = connect(":memory:")
+        user_columns = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
+        signature_columns = {
+            row["name"]
+            for row in con.execute("PRAGMA table_info(signatory_signatures)")
+        }
+        con.close()
+
+        self.assertNotIn("signature_png", user_columns)
+        self.assertIn("name", signature_columns)
+        self.assertIn("signature_png", signature_columns)
 
 class SeedTests(unittest.TestCase):
     def test_seed_creates_repeatable_pipeline_history(self):

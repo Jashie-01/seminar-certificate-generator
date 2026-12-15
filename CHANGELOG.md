@@ -7,6 +7,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added a participant signature board with mouse, touchpad, and touch drawing; signatures are stored in SQLite and included in certificate previews and downloads.
 - Added a circular Back to top control to the landing, Architecture, and Compare pages and the standalone Architecture document.
 - Added Participant and Certificate domain models, six logged pipeline stages, and public Architecture and Compare pages.
 - Added API authentication status handling and focused model, stage, API, and pipeline error tests.
@@ -48,6 +49,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Replaced participant-owned signature capture with an admin-only signature manager for organizers and designated signatories; PDFs match saved PNGs to printed names and place them above the corresponding signatory.
 - Updated the README, Compare page, test summary, and engineered test screenshot to the latest 83-test passing run.
 - Replaced the README and Compare page test screenshots and test-results summary with the team's latest 82-test passing run.
 - Removed the run date from the test-results summary and aligned README test instructions with its concise format.
@@ -125,6 +127,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Removed
 
+- Removed participant signature capture and storage; participants no longer draw or provide signatures.
 - Removed participant self-deactivation from the profile page and its route.
 - Removed public self-registration; old `/register` links redirect to login and explain that organizers create participant accounts.
 - Removed the hero and About-section badges and extra statistics from the public landing page.

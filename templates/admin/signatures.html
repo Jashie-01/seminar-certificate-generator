@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="signature-management" aria-labelledby="signature-management-heading">
+  <div class="box">
+    <h1 id="signature-management-heading">Manage certificate signatures</h1>
+    <p>Organizers can save a PNG signature for themselves or a designated signatory. Enter the printed name exactly as it appears on the certificate.</p>
+    <p>When no custom signatory is set, the certificate uses “{{ default_signatory_name }}”.</p>
+
+    <form method="post" action="/admin/signatures" id="signatory-signature-form">
+      {{ csrf() }}
+      <label class="field-label" for="signatory-name">Signatory's printed name</label>
+      <input id="signatory-name" name="signatory_name" maxlength="60" required>
+      <input type="hidden" name="signature_data" id="signature-data">
+      <canvas class="signature-drawing-canvas" id="signatory-signature-canvas"
+              width="1200" height="360" tabindex="0"
+              aria-label="Draw the signatory's signature"></canvas>
+      <p class="signature-drawing-status" id="signature-status" role="status" aria-live="polite">
+        Draw the signature above its printed name.
+      </p>
+      <div class="signature-drawing-actions">
+        <button class="ghost" type="button" id="clear-signature">Clear</button>
+        <button type="submit">Save signature</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="box">
+    <h2>Saved signatures</h2>
+    <p>Saved PNGs are matched to signatories by printed name and stay available after logout.</p>
+    {% if signatures %}
+    <div class="saved-signature-list">
+      {% for signature in signatures %}
+      <article class="saved-signature-entry">
+        <div>
+          <h3>{{ signature.name }}</h3>
+          <img class="saved-signature-preview"
+               src="data:image/png;base64,{{ signature.image }}"
+               alt="Saved signature for {{ signature.name }}">
+          <small>Updated {{ signature.updated_at }}</small>
+        </div>
+        <button class="ghost use-saved-signatory" type="button"
+                data-signatory-name="{{ signature.name }}">Use this name</button>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>No signatures have been saved yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="box signature-preview-help">
+    <h2>Preview before issuing certificates</h2>
+    <p>Open the Batch Generator, enter the matching signatory names, and select <strong>Preview sample PDF</strong> to check all saved signatures before generating certificates.</p>
+    <a class="btn" href="/admin/generator">Open Batch Generator</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/admin-signatures.js" defer></script>
+{% endblock %}

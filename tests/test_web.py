@@ -1,8 +1,9 @@
-import io, os, sqlite3, tempfile, unittest
+import base64, io, os, sqlite3, tempfile, unittest
 from datetime import date
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import requests
+from PIL import Image, ImageDraw
 from werkzeug.security import check_password_hash
 from app import create_app
 from db import connect
@@ -872,7 +873,11 @@ class WebTests(unittest.TestCase):
             header = response.data.split(b"</header>", 1)[0]
             self.assertIn(b'class="participant-menu"', header)
             self.assertIn(b"Open participant navigation", header)
-            for label in (b"Dashboard", b"My Certificates", b"Verify Code"):
+            for label in (
+                b"Dashboard",
+                b"My Certificates",
+                b"Verify Code",
+            ):
                 self.assertIn(label, header)
             self.assertIn(b'href="/certificates"', header)
             self.assertIn(b'href="/verify"', header)
@@ -919,7 +924,9 @@ class WebTests(unittest.TestCase):
         self.assertIn(b"Seminars attended", dashboard)
         self.assertIn(b"Verified certificates", dashboard)
         self.assertIn(b"Training hours", dashboard)
+        self.assertNotIn(b"/signature", dashboard)
         self.assertEqual(self.client.get("/events").status_code, 404)
+        self.assertEqual(self.client.get("/signature").status_code, 404)
 
     def test_public_registration_is_disabled(self):
         response = self.client.get("/register")
@@ -1082,6 +1089,182 @@ class WebTests(unittest.TestCase):
             'inline; filename="Python_Seminar_1.pdf"',
         )
         self.assertEqual(make_pdf_mock.call_args.args[3], "CERT-2026-SAMPLE01")
+
+    def test_admin_signatures_persist_and_match_names_in_certificate_preview(self):
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        image = Image.new("RGBA", (160, 48), (0, 0, 0, 0))
+        ImageDraw.Draw(image).line((8, 36, 152, 8), fill=(15, 23, 42, 255), width=5)
+        image_buffer = io.BytesIO()
+        image.save(image_buffer, format="PNG")
+        signature_png = image_buffer.getvalue()
+        signature_data = base64.b64encode(signature_png).decode("ascii")
+
+        for name in ("Alex Smith", "Jamie Lee"):
+            saved = self.client.post(
+                "/admin/signatures",
+                data={
+                    "signatory_name": name,
+                    "signature_data": f"data:image/png;base64,{signature_data}",
+                },
+            )
+            self.assertEqual(saved.status_code, 302)
+            self.assertEqual(saved.location, "/admin/signatures")
+
+        updated_signature = Image.new("RGBA", (160, 48), (0, 0, 0, 0))
+        ImageDraw.Draw(updated_signature).line(
+            (8, 24, 152, 24), fill=(15, 23, 42, 255), width=5
+        )
+        updated_buffer = io.BytesIO()
+        updated_signature.save(updated_buffer, format="PNG")
+        updated_png = updated_buffer.getvalue()
+        updated = self.client.post(
+            "/admin/signatures",
+            data={
+                "signatory_name": "alex smith",
+                "signature_data": (
+                    "data:image/png;base64,"
+                    + base64.b64encode(updated_png).decode("ascii")
+                ),
+            },
+        )
+        self.assertEqual(updated.status_code, 302)
+
+        con = connect(self.db_path)
+        stored_signatures = {
+            row["name"].casefold(): row["signature_png"]
+            for row in con.execute(
+                "SELECT name,signature_png FROM signatory_signatures"
+            )
+        }
+        con.close()
+        self.assertEqual(len(stored_signatures), 2)
+        self.assertEqual(stored_signatures["alex smith"], updated_png)
+        self.assertEqual(stored_signatures["jamie lee"], signature_png)
+
+        self.client.post("/logout")
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        signature_page = self.client.get("/admin/signatures")
+        self.assertEqual(signature_page.status_code, 200)
+        self.assertIn(b"Manage certificate signatures", signature_page.data)
+        self.assertIn(b'href="/admin/signatures" class="on"', signature_page.data)
+        self.assertIn(b"Preview sample PDF", signature_page.data)
+        self.assertIn(signature_data.encode("ascii"), signature_page.data)
+
+        con = connect(self.db_path)
+        con.execute(
+            """UPDATE seminars SET signatory1_name=?,signatory1_title=?,
+            signatory2_name=?,signatory2_title=? WHERE id=1""",
+            ("Alex Smith", "Dean", "Jamie Lee", "Organizer"),
+        )
+        con.commit()
+        con.close()
+
+        with patch(
+            "routes.admin.make_pdf", return_value=b"%PDF-preview"
+        ) as make_pdf_mock:
+            preview = self.client.get(
+                "/admin/preview?seminar_id=1&signatory1_name=Alex+Smith"
+                "&signatory1_title=Dean&signatory2_name=Jamie+Lee"
+                "&signatory2_title=Organizer"
+            )
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(
+            make_pdf_mock.call_args.kwargs["signature_pngs"],
+            {
+                "alex smith": updated_png,
+                "jamie lee": signature_png,
+            },
+        )
+        self.client.post("/logout")
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        with patch(
+            "routes.participant.make_pdf", return_value=b"%PDF-preview"
+        ) as participant_pdf_mock:
+            participant_preview = self.client.get(
+                "/certificates/CERT-2026-SAMPLE01/preview"
+            )
+            participant_download = self.client.get(
+                "/certificates/CERT-2026-SAMPLE01.pdf"
+            )
+        self.assertEqual(participant_preview.status_code, 200)
+        self.assertEqual(participant_download.status_code, 200)
+        self.assertEqual(len(participant_pdf_mock.call_args_list), 2)
+        for pdf_call in participant_pdf_mock.call_args_list:
+            self.assertEqual(
+                pdf_call.kwargs["signature_pngs"],
+                {
+                    "alex smith": updated_png,
+                    "jamie lee": signature_png,
+                },
+            )
+
+    def test_signature_management_is_admin_only(self):
+        self.assertEqual(self.client.get("/admin/signatures").status_code, 403)
+        self.client.post(
+            "/login", data={"email": "participant1@example.com", "password": "Test1234!"}
+        )
+        self.assertEqual(self.client.get("/admin/signatures").status_code, 403)
+        participant_page = self.client.get("/certificates")
+        self.assertNotIn(b"signature-canvas", participant_page.data)
+        self.assertNotIn(b"/admin/signatures", participant_page.data)
+        self.assertEqual(self.client.get("/signature").status_code, 404)
+
+    def test_signature_management_rejects_empty_or_invalid_png(self):
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        empty_image = Image.new("RGBA", (160, 48), (0, 0, 0, 0))
+        empty_buffer = io.BytesIO()
+        empty_image.save(empty_buffer, format="PNG")
+        empty_data = base64.b64encode(empty_buffer.getvalue()).decode("ascii")
+        drawn_image = Image.new("RGBA", (160, 48), (0, 0, 0, 0))
+        ImageDraw.Draw(drawn_image).line(
+            (8, 36, 152, 8), fill=(15, 23, 42, 255), width=5
+        )
+        drawn_buffer = io.BytesIO()
+        drawn_image.save(drawn_buffer, format="PNG")
+        drawn_data = base64.b64encode(drawn_buffer.getvalue()).decode("ascii")
+
+        for name in ("", "A" * 61):
+            response = self.client.post(
+                "/admin/signatures",
+                data={
+                    "signatory_name": name,
+                    "signature_data": f"data:image/png;base64,{drawn_data}",
+                },
+            )
+            self.assertEqual(response.status_code, 302)
+
+        for signature_data in (
+            "",
+            "data:image/png;base64,invalid",
+            f"data:image/png;base64,{empty_data}",
+        ):
+            response = self.client.post(
+                "/admin/signatures",
+                data={
+                    "signatory_name": "Alex Smith",
+                    "signature_data": signature_data,
+                },
+            )
+            self.assertEqual(response.status_code, 302)
+
+        page = self.client.get("/admin/signatures")
+        self.assertIn(b"not a valid, non-empty PNG", page.data)
+        con = connect(self.db_path)
+        stored_signatures = con.execute(
+            "SELECT COUNT(*) FROM signatory_signatures"
+        ).fetchone()[0]
+        con.close()
+        self.assertEqual(stored_signatures, 0)
 
     def test_certificate_cards_offer_preview_and_actions(self):
         self.client.post(

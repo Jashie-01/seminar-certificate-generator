@@ -23,6 +23,7 @@ Intended users are seminar administrators, imported or registered participants, 
 - PDF certificates with unique codes, QR verification, and self-hosted Inter fonts.
 - Brevo HTTP email delivery, delivery logs, and retry actions. Email is simulated when sandbox mode is enabled or live credentials are unavailable.
 - Participant password setup, profiles, certificate previews, and PDF downloads.
+- An admin-only, responsive signature manager stores validated organizer and designated-signatory PNGs in SQLite and adds matching signatures to certificate previews, downloads, and emailed PDFs.
 - Public certificate verification and a JSON API used by the verification page.
 - Responsive Architecture and Compare pages.
 - Twenty seeded accounts for each role and sample records in the main tables.
@@ -187,7 +188,7 @@ Copy `.env.example` to `.env`. Never commit `.env` or real credentials.
 
 ## Database setup and sample data
 
-Run `python -m scripts.seed`. The database schema is created by [db.py](./db.py).
+Run `python -m scripts.seed`. The database schema is created and migrated by [db.py](./db.py); organizer and designated-signatory PNGs are stored by printed name in `signatory_signatures.signature_png`.
 
 ```mermaid
 erDiagram
@@ -228,9 +229,9 @@ Run the required suite:
 python -m unittest discover -s tests -v
 ```
 
-The current source has 83 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, and mocked external calls.
+The current source has 89 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, admin-only signature persistence and PDF placement, and mocked external calls.
 
-The main-branch screenshot below shows the latest recorded run of **83 tests passing in 39.139 seconds**:
+The screenshot below records the previous captured run of 83 tests. The latest 89-test result is recorded in [docs/test-results.txt](./docs/test-results.txt):
 
 ![Main-branch test run showing 83 tests and OK](./docs/test-results.png)
 
@@ -248,7 +249,7 @@ The live URL above was checked, but the latest workspace changes are not yet con
 
 ## AI Slop vs. engineered version
 
-The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The recorded branch-specific results are 11 passing tests on `ai-slop` and 83 passing tests in the latest run on the engineered version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
+The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The recorded branch-specific results are 11 passing tests on `ai-slop` and 89 passing tests in the latest run on the engineered version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
 
 | Area | AI draft | Engineered version |
 | --- | --- | --- |
@@ -260,7 +261,7 @@ The earlier draft is preserved on `ai-slop` and must never be deployed. The `/co
 | Accessibility | Basic markup | Labels, status roles, and keyboard-friendly controls |
 | Responsiveness | Less consistent layouts | Mobile breakpoints for tables and screenshot pairs |
 | Performance | Repeated uncached work | Cached QR fetches and focused database queries |
-| Tests | 11 tests passed in its branch-specific suite | 83 tests passed in 39.139 seconds in the latest recorded run |
+| Tests | 11 tests passed in its branch-specific suite | 89 tests passed in the latest recorded run |
 | Documentation | Minimal | README, pipeline guide, architecture page, and compare page |
 
 ## AI usage disclosure

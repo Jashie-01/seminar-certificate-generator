@@ -94,6 +94,7 @@ PAGES = {
     "verify": "verify",
     "participants": "admin/participants",
     "admin_profile": "admin/profile",
+    "admin_signatures": "admin/signatures",
     "pipeline": "admin/pipeline",
     "generator": "admin/generator",
     "logs": "admin/logs",

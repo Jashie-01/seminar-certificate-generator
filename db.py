@@ -6,6 +6,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
  password TEXT NOT NULL, role TEXT NOT NULL,
  college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS signatory_signatures(
+ id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+ signature_png BLOB NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS password_setup_tokens(
  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  expires_at INTEGER NOT NULL);
@@ -35,6 +38,8 @@ def connect(path):
         con.execute("ALTER TABLE users DROP COLUMN student_id")
     if "active" not in user_columns:
         con.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
+    if "signature_png" in user_columns:
+        con.execute("ALTER TABLE users DROP COLUMN signature_png")
     columns = {row["name"] for row in con.execute("PRAGMA table_info(seminars)")}
     for column in (
         "signatory1_name",

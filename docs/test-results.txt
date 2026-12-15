@@ -1,8 +1,8 @@
 Latest test run
 Command: python -m unittest discover -s tests -v
 
-Ran 83 tests in 39.139s
+Ran 89 tests in 22.507s
 
 OK
 
-This result matches the latest screenshot shown on the Compare page.
+The screenshot shown on the Compare page is from the previous 83-test run.

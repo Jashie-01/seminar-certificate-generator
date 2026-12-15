@@ -7,7 +7,12 @@ from datetime import date
 from flask import Response, abort, flash, g, redirect, request, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
-from services.certificate import make_pdf, signatories_from_record
+from services.certificate import (
+    default_signatories,
+    make_pdf,
+    signatories_from_record,
+)
+from services.signatures import signature_images_for_signatories
 from routes.common import CERTS, q, page
 
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -122,6 +127,7 @@ def init(app):
         ):
             abort(403)
         link = url_for("verify", code=code, _external=True)
+        signatories = signatories_from_record(cert) or default_signatories()
         response = Response(
             make_pdf(
                 cert["name"],
@@ -131,7 +137,10 @@ def init(app):
                 link,
                 cert["template"],
                 cert["email"],
-                signatories=signatories_from_record(cert),
+                signatories=signatories,
+                signature_pngs=signature_images_for_signatories(
+                    g.db, signatories
+                ),
             ),
             mimetype="application/pdf",
         )

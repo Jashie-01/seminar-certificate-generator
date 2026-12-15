@@ -3,6 +3,7 @@
 import io, os
 from datetime import date as date_class
 from functools import lru_cache
+from PIL import Image
 import requests
 from fpdf import FPDF
 
@@ -67,6 +68,15 @@ def signatories_from_record(record):
     return signatories
 
 
+def default_signatories():
+    return [
+        {
+            "name": os.getenv("SIGNATORY") or "Seminar Organizer",
+            "title": "Authorized signatory",
+        }
+    ]
+
+
 def draw_certificate_accent(pdf):
     pdf.set_fill_color(242, 193, 78)
     pdf.set_draw_color(242, 193, 78)
@@ -120,6 +130,7 @@ def make_pdf(
     template="for actively participating in {event_title}, held on {event_date}",
     email="",
     signatories=None,
+    signature_pngs=None,
 ):
     if signatories and len(signatories) > 2:
         raise ValueError("Certificates support at most two signatories.")
@@ -217,7 +228,8 @@ def make_pdf(
         ),
         align="C",
     )
-    signatory_y = max(163, min(pdf.get_y() + 12, 168))
+    content_bottom = pdf.get_y()
+    signatory_y = max(163, min(content_bottom + 12, 168))
 
     def draw_signatory(x, width, signatory, y):
         name = latin(signatory["name"])
@@ -234,18 +246,31 @@ def make_pdf(
         pdf.set_xy(x, y + 8.5)
         pdf.cell(width, 6, title, align="C")
 
-    active_signatories = signatories or [
-        {
-            "name": os.getenv("SIGNATORY") or "Seminar Organizer",
-            "title": "Authorized signatory",
-        }
-    ]
+    active_signatories = signatories or default_signatories()
     positions = (
         [(104, 88)]
         if len(active_signatories) == 1
         else [(58, 82), (157, 82)]
     )
     for signatory, (x, width) in zip(active_signatories, positions):
+        signature_png = (signature_pngs or {}).get(
+            signatory["name"].strip().casefold()
+        )
+        available_height = min(12, signatory_y - content_bottom - 4)
+        if signature_png and available_height > 0:
+            with Image.open(io.BytesIO(signature_png)) as signature:
+                signature_ratio = signature.width / signature.height
+            signature_height = min(
+                available_height, 42 / signature_ratio
+            )
+            signature_width = signature_height * signature_ratio
+            pdf.image(
+                io.BytesIO(signature_png),
+                x=x + (width - signature_width) / 2,
+                y=signatory_y - signature_height - 2,
+                w=signature_width,
+                h=signature_height,
+            )
         draw_signatory(x, width, signatory, signatory_y)
 
     qr = get_qr(link)

@@ -1,14 +1,22 @@
 """Admin routes."""
 
-import csv, io, os, re, sqlite3
+import base64, csv, io, os, re, sqlite3
 from datetime import date
 from flask import Response, abort, flash, g, jsonify, redirect, request, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from pipeline.run import run_pipeline
 from pipeline.stages import PipelineError
-from services.certificate import make_pdf, signatories_from_record
+from services.certificate import (
+    default_signatories,
+    make_pdf,
+    signatories_from_record,
+)
 from services.mailer import deliver, send_password_setup
 from services.password_setup import issue_password_setup_token
+from services.signatures import (
+    decode_signature_png,
+    signature_images_for_signatories,
+)
 from pipeline.stages import Acquire, Validate, Clean
 from routes.common import (
     absolute_url,
@@ -93,6 +101,49 @@ def init(app):
             flash("Your profile has been updated.")
             return redirect("/admin/profile")
         return page("admin_profile")
+
+    @app.route("/admin/signatures", methods=["GET", "POST"])
+    @admin_only
+    def admin_signatures():
+        if request.method == "POST":
+            name = request.form.get("signatory_name", "").strip()
+            if not name or len(name) > 60:
+                flash("Enter the signatory's printed name (up to 60 characters).")
+                return redirect("/admin/signatures")
+            try:
+                signature_png = decode_signature_png(
+                    request.form.get("signature_data", "")
+                )
+            except ValueError as exc:
+                flash(str(exc))
+                return redirect("/admin/signatures")
+
+            g.db.execute(
+                """INSERT INTO signatory_signatures(name,signature_png)
+                VALUES(?,?) ON CONFLICT(name) DO UPDATE SET
+                signature_png=excluded.signature_png,updated_at=CURRENT_TIMESTAMP""",
+                (name, signature_png),
+            )
+            g.db.commit()
+            flash(f"Signature saved for {name}.")
+            return redirect("/admin/signatures")
+
+        signatures = [
+            {
+                "name": row["name"],
+                "image": base64.b64encode(row["signature_png"]).decode("ascii"),
+                "updated_at": row["updated_at"],
+            }
+            for row in q(
+                "SELECT name,signature_png,updated_at FROM signatory_signatures "
+                "ORDER BY name COLLATE NOCASE"
+            )
+        ]
+        return page(
+            "admin_signatures",
+            signatures=signatures,
+            default_signatory_name=default_signatories()[0]["name"],
+        )
 
     @app.post("/admin/profile/password")
     @admin_only
@@ -204,6 +255,7 @@ def init(app):
                 _, signatories = parse_signatories(request.args)
             except ValueError as exc:
                 return str(exc), 400
+        active_signatories = signatories or default_signatories()
         return Response(
             make_pdf(
                 "Juan dela Cruz",
@@ -212,7 +264,10 @@ def init(app):
                 "CERT-2026-SAMPLE",
                 url_for("verify", _external=True),
                 template,
-                signatories=signatories,
+                signatories=active_signatories,
+                signature_pngs=signature_images_for_signatories(
+                    g.db, active_signatories
+                ),
             ),
             mimetype="application/pdf",
         )

@@ -3,6 +3,7 @@ from datetime import date
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import requests
+from PIL import Image, ImageDraw
 from werkzeug.security import check_password_hash
 from app import create_app
 from db import connect
@@ -50,6 +51,79 @@ class ExternalApiTests(unittest.TestCase):
             "http://x/v",
         )
 
+    def test_signatures_are_centered_above_their_matching_signatories(self):
+        signature = Image.new("RGBA", (160, 40), (0, 0, 0, 0))
+        ImageDraw.Draw(signature).line((5, 35, 155, 5), fill=(15, 23, 42, 255), width=4)
+        image_buffer = io.BytesIO()
+        signature.save(image_buffer, format="PNG")
+        signature_png = image_buffer.getvalue()
+
+        with patch("services.certificate.FPDF") as pdf_class, patch(
+            "services.certificate.get_qr", return_value=None
+        ):
+            pdf_mock = pdf_class.return_value
+            pdf_mock.get_string_width.return_value = 10
+            pdf_mock.get_y.return_value = 150
+            pdf_mock.output.return_value = b"%PDF-test"
+            output = certificate.make_pdf(
+                "Juan dela Cruz",
+                "Python Seminar",
+                "2026-12-01",
+                "CT-1",
+                "http://x/v",
+                signatories=[
+                    {"name": "Alex Smith", "title": "Dean"},
+                    {"name": "Jamie Lee", "title": "Organizer"},
+                ],
+                signature_pngs={
+                    "alex smith": signature_png,
+                    "jamie lee": signature_png,
+                },
+            )
+
+        self.assertTrue(output.startswith(b"%PDF"))
+        signature_calls = [
+            call
+            for call in pdf_mock.image.call_args_list
+            if isinstance(call.args[0], io.BytesIO)
+        ]
+        self.assertEqual(len(signature_calls), 2)
+        self.assertEqual(
+            [
+                call.kwargs["x"] + call.kwargs["w"] / 2
+                for call in signature_calls
+            ],
+            [99, 198],
+        )
+        for call in signature_calls:
+            self.assertLessEqual(call.kwargs["h"], 9)
+            self.assertAlmostEqual(
+                call.kwargs["y"] + call.kwargs["h"] + 2, 163
+            )
+
+    def test_certificate_pdf_embeds_a_valid_signature_png(self):
+        signature = Image.new("RGBA", (160, 40), (0, 0, 0, 0))
+        ImageDraw.Draw(signature).line((5, 35, 155, 5), fill=(15, 23, 42, 255), width=4)
+        image_buffer = io.BytesIO()
+        signature.save(image_buffer, format="PNG")
+
+        with patch("services.certificate.get_qr", return_value=None):
+            pdf = certificate.make_pdf(
+                "Juan dela Cruz",
+                "Python Seminar",
+                "2026-12-01",
+                "CT-1",
+                "http://x/v",
+                signatories=[
+                    {"name": "Seminar Organizer", "title": "Authorized signatory"}
+                ],
+                signature_pngs={
+                    "seminar organizer": image_buffer.getvalue()
+                },
+            )
+
+        self.assertTrue(pdf.startswith(b"%PDF"))
+
     def test_certificate_footer_uses_qr_or_short_manual_fallback(self):
         link = "https://seminar-certificate-generator.onrender.com/verify?code=CERT-2026-43E286"
 
@@ -94,6 +168,13 @@ class ExternalApiTests(unittest.TestCase):
             signatory2_name=?,signatory2_title=? WHERE id=1""",
             ("Alex Smith", "Dean", "Jamie Lee", "Organizer"),
         )
+        con.executemany(
+            "INSERT INTO signatory_signatures(name,signature_png) VALUES(?,?)",
+            [
+                ("Alex Smith", b"alex-signature-png"),
+                ("Jamie Lee", b"jamie-signature-png"),
+            ],
+        )
         con.commit()
         with patch("services.mailer.make_pdf", return_value=b"%PDF-test") as pdf_mock, patch(
             "services.mailer.requests.post"
@@ -108,6 +189,13 @@ class ExternalApiTests(unittest.TestCase):
                 {"name": "Alex Smith", "title": "Dean"},
                 {"name": "Jamie Lee", "title": "Organizer"},
             ],
+        )
+        self.assertEqual(
+            pdf_mock.call_args.kwargs["signature_pngs"],
+            {
+                "alex smith": b"alex-signature-png",
+                "jamie lee": b"jamie-signature-png",
+            },
         )
         request_mock.assert_called_once()
         email_payload = request_mock.call_args.kwargs["json"]

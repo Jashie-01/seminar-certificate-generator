@@ -3,7 +3,12 @@
 import base64, os
 from html import escape
 import requests
-from services.certificate import make_pdf, signatories_from_record
+from services.certificate import (
+    default_signatories,
+    make_pdf,
+    signatories_from_record,
+)
+from services.signatures import signature_images_for_signatories
 
 
 def _button_link(label, url):
@@ -59,6 +64,7 @@ def deliver(con, cert_id, sandbox, base_url):
         status, reason = "Failed", "Invalid recipient address"
     elif not sandbox:
         try:
+            signatories = signatories_from_record(c) or default_signatories()
             pdf = make_pdf(
                 c["name"],
                 c["title"],
@@ -67,7 +73,8 @@ def deliver(con, cert_id, sandbox, base_url):
                 f"{base_url}verify?code={c['code']}",
                 c["template"],
                 c["email"],
-                signatories=signatories_from_record(c),
+                signatories=signatories,
+                signature_pngs=signature_images_for_signatories(con, signatories),
             )
             site_url = base_url.rstrip("/")
             setup_url = f"{site_url}/password-setup"
