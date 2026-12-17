@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="box organization-dashboard">
+  <div class="upload-heading organization-dashboard-heading">
+    <div>
+      <h1>{{ organization.name }}</h1>
+      <p>Create seminars, set dates, review applications, record attendance, and issue certificates.</p>
+    </div>
+    <a class="btn" href="/organization/seminars/new">Create seminar</a>
+  </div>
+
+  {% if seminars %}
+  <h2 class="organization-seminars-heading">Your events and seminars</h2>
+  <div class="organization-management-list">
+    {% for seminar in seminars %}
+    <article class="organization-management-card">
+      <div>
+        <h2>{{ seminar.title }}</h2>
+        <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time }} PHT{% endif %}</p>
+        <span class="organization-status organization-status--{{ 'verified' if seminar.completed else 'pending' if seminar.active else 'unverified' }}">
+          {{ 'Completed' if seminar.completed else 'Accepting applications' if seminar.active else 'Inactive' }}
+        </span>
+        <p>{{ seminar.application_count }} application{{ '' if seminar.application_count == 1 else 's' }} · {{ seminar.attendee_count }} marked present</p>
+      </div>
+      <a class="btn" href="/organization/seminars/{{ seminar.id }}">Manage seminar</a>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p>You have not created any seminars yet. Use Create seminar to add an event with its date and time.</p>
+  {% endif %}
+</section>
+{% endblock %}

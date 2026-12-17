@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="box public-seminar-application" aria-labelledby="seminar-application-heading">
+  <p><a href="/organizations/{{ seminar.organization_id }}">Back to {{ seminar.organization_name }}</a></p>
+  <h1 id="seminar-application-heading">Apply to {{ seminar.title }}</h1>
+  <p>{{ seminar.organization_name }} · {{ seminar.date }} · {{ seminar.start_time }} PHT · {{ seminar.hours|int }} hours</p>
+
+  {% if existing_application %}
+    {% if existing_application.status == 'pending' %}
+    <p class="application-status-message">Your application is pending review by the organization.</p>
+    {% elif existing_application.status == 'approved' %}
+    <p class="application-status-message">Your application was approved. The organization will record attendance after the seminar.</p>
+    {% else %}
+    <p class="application-status-message">Your application was not accepted. Contact the organization if you have questions.</p>
+    {% endif %}
+  {% elif g.user %}
+  <p>Apply using your SertiPy participant account. The organization will review your application.</p>
+  <form method="post" action="/seminars/{{ seminar.id }}/apply">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button type="submit">Submit application</button>
+  </form>
+  {% else %}
+  <p>New to SertiPy? Create your participant account here and your application will be submitted at the same time.</p>
+  <form method="post" action="/seminars/{{ seminar.id }}/apply" class="seminar-signup-form">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <label class="field-label" for="applicant-name">Full name</label>
+    <input id="applicant-name" name="name" maxlength="120" autocomplete="name" required>
+    <label class="field-label" for="applicant-email">Email address</label>
+    <input id="applicant-email" type="email" name="email" maxlength="254" autocomplete="email" required>
+    <label class="field-label" for="applicant-password">Create password</label>
+    <input id="applicant-password" type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+    <label class="field-label" for="applicant-confirm-password">Confirm password</label>
+    <input id="applicant-confirm-password" type="password" name="confirm_password" minlength="8" maxlength="128" autocomplete="new-password" required>
+    <button type="submit">Create account and apply</button>
+  </form>
+  <p>Already have an account? <a href="/login?next=/seminars/{{ seminar.id }}/apply">Log in to apply</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="organization-public-page" aria-labelledby="organization-profile-heading">
+  <article class="verified-organization-profile">
+    <span class="verified-badge">Verified organization</span>
+    <h1 id="organization-profile-heading">{{ organization.name }}</h1>
+    <p>SertiPy administrators have reviewed and approved this organization.</p>
+    <p>{{ organization.participant_count }} participant{{ '' if organization.participant_count == 1 else 's' }} currently list this affiliation.</p>
+    <h2>Active seminars</h2>
+    {% if seminars %}
+    <div class="organization-seminars-grid">
+      {% for seminar in seminars %}
+      <article class="organization-seminar-card">
+        <h3>{{ seminar.title }}</h3>
+        <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time }} PHT{% endif %}</p>
+        <p>{{ seminar.hours|int }} hours</p>
+        <a class="btn" href="/seminars/{{ seminar.id }}/apply">Apply to seminar</a>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>There are no active seminars accepting applications right now.</p>
+    {% endif %}
+    <a href="/organizations">Browse verified organizations</a>
+  </article>
+</section>
+{% endblock %}

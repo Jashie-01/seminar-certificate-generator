@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "components/modal.html" import modal %}
+
+{% block content %}
+<section class="box">
+  <div class="upload-heading organizations-heading">
+    <div>
+      <h1>Organizations</h1>
+      <p>Manage organization records and review applications before showing a verified badge.</p>
+    </div>
+  </div>
+
+  <form class="organization-add-form" method="post" action="/admin/organizations/add">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <label class="field-label" for="organization-name">Add and verify an organization</label>
+    <div class="organization-add-controls">
+      <input id="organization-name" name="name" maxlength="160" required>
+    </div>
+    <label class="field-label" for="organization-contact-name">Organization contact</label>
+    <input id="organization-contact-name" name="contact_name" maxlength="120" required>
+    <label class="field-label" for="organization-contact-email">Account email</label>
+    <input id="organization-contact-email" type="email" name="contact_email" maxlength="254" required>
+    <div class="event-form-actions"><button type="submit">Add as verified and invite</button></div>
+    <small>Use this only after you have reviewed the organization. The contact receives a password setup link.</small>
+  </form>
+
+  {% if organizations %}
+  <div class="organizations-grid">
+    {% for organization in organizations %}
+    <article class="organization-card">
+      <div>
+        <h2>{{ organization.name }}</h2>
+        <span class="organization-status organization-status--{{ organization.status }}">
+          {{ 'Awaiting review' if organization.status == 'pending' else 'Verified' if organization.status == 'verified' else 'Rejected' if organization.status == 'rejected' else 'Not verified' }}
+        </span>
+        <p>{{ organization.participant_count }} participant{{ '' if organization.participant_count == 1 else 's' }}</p>
+        {% if organization.status == 'pending' %}
+        <dl class="organization-application-details">
+          <div><dt>Contact</dt><dd>{{ organization.contact_name }} · <a href="mailto:{{ organization.contact_email }}">{{ organization.contact_email }}</a></dd></div>
+          {% if organization.website %}<div><dt>Website</dt><dd><a href="{{ organization.website }}" target="_blank" rel="noopener noreferrer">{{ organization.website }}</a></dd></div>{% endif %}
+          <div><dt>Verification details</dt><dd>{{ organization.application }}</dd></div>
+        </dl>
+        {% endif %}
+      </div>
+      <div class="organization-actions">
+        <button type="button" class="modal-trigger" data-modal-open="edit-organization-{{ organization.id }}">Edit</button>
+        {% if organization.status == 'pending' %}
+        <form method="post" action="/admin/organizations/{{ organization.id }}/approve">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <button type="submit">Approve</button>
+        </form>
+        <form method="post" action="/admin/organizations/{{ organization.id }}/reject">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <button class="ghost" type="submit">Reject</button>
+        </form>
+        {% elif organization.status == 'verified' %}
+        <form method="post" action="/admin/organizations/{{ organization.id }}/unverify">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <button class="ghost" type="submit">Remove verification</button>
+        </form>
+        {% else %}
+        <form method="post" action="/admin/organizations/{{ organization.id }}/approve">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <button type="submit">Mark verified</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/admin/organizations/{{ organization.id }}/delete"
+              onsubmit="return confirm('Delete this organization and clear its participant affiliations?')">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <button class="ghost" type="submit">Delete</button>
+        </form>
+      </div>
+    </article>
+    {% call modal("edit-organization-" ~ organization.id, "Edit organization") %}
+    <form method="post" action="/admin/organizations/{{ organization.id }}/edit">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <label class="field-label" for="edit-organization-name-{{ organization.id }}">Organization name</label>
+      <input id="edit-organization-name-{{ organization.id }}" name="name" value="{{ organization.name }}" maxlength="160" required>
+      <label class="field-label" for="edit-organization-contact-name-{{ organization.id }}">Organization contact</label>
+      <input id="edit-organization-contact-name-{{ organization.id }}" name="contact_name" value="{{ organization.contact_name }}" maxlength="120">
+      <label class="field-label" for="edit-organization-contact-email-{{ organization.id }}">Account email</label>
+      <input id="edit-organization-contact-email-{{ organization.id }}" type="email" name="contact_email" value="{{ organization.contact_email }}" maxlength="254">
+      <div class="modal-actions"><button class="modal-submit" type="submit">Save changes</button></div>
+    </form>
+    {% endcall %}
+    {% endfor %}
+  </div>
+  <script src="/static/js/modal.js" defer></script>
+  {% else %}
+  <p class="organizations-empty">No organizations yet. Add one above or assign an organization to a participant.</p>
+  {% endif %}
+</section>
+{% endblock %}

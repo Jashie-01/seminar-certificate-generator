@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 
 {% block content %}
-<form class="generator-form" id="generator-form" method="post" action="/import" enctype="multipart/form-data">
+<form class="generator-form" id="generator-form" method="post" action="/organization/generator/import"
+      data-check-url="/organization/generator/check"
+      data-preview-url="/organization/generator/preview"
+      enctype="multipart/form-data">
   {{ csrf() }}
 
   <section class="box generator-step" aria-labelledby="step-1-title">
@@ -9,13 +12,13 @@
       <div class="generator-step-heading">
         <span class="generator-step-number">1</span>
         <div>
-          <h2 id="step-1-title">Upload attendee CSV</h2>
+          <h2 id="step-1-title">Upload participant CSV</h2>
           <p>Choose the attendee list for the seminar. Name and email are required.</p>
         </div>
       </div>
       <div class="generator-step-tools">
         <span id="step-1-state" class="generator-step-state" data-state="pending">Waiting for CSV</span>
-        <a class="btn ghost" href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv">Download CSV template</a>
+        <a class="btn csv-template-download" href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv">Download CSV template</a>
       </div>
     </div>
     <label id="drop" class="generator-drop">
@@ -32,7 +35,7 @@
         <span class="generator-step-number">2</span>
         <div>
           <h2 id="step-2-title">Choose seminar and certificate design</h2>
-          <p>Select the seminar, review its wording, and add up to two signatories.</p>
+          <p>Choose one of your completed seminars, review its wording, and add up to two signatories.</p>
         </div>
       </div>
       <span id="step-2-state" class="generator-step-state" data-state="pending">Choose a seminar</span>
@@ -106,13 +109,17 @@
     </div>
 
     <p id="sum" class="generator-summary" aria-live="polite">Upload a CSV and choose a seminar to continue.</p>
+    {% if not seminars %}
+    <p>Complete one of your seminars before generating certificates. <a href="/organization/dashboard">View Events</a></p>
+    {% endif %}
     <label class="sandbox-option" for="sandbox">
       <input id="sandbox" type="checkbox" name="sandbox" checked>
       Sandbox email delivery (no real emails)
     </label>
+    <p>Sandbox delivery is only a simulation. Participants can access certificates after successful live email delivery.</p>
     <div class="generator-actions">
-      <a href="/admin/logs">View delivery logs</a>
-      <button id="generate" type="submit" disabled>Generate certificates and send</button>
+      <a href="/organization/participants">View participants</a>
+      <button id="generate" type="submit" disabled>Generate and email certificates</button>
     </div>
     <progress id="bar" value="0" max="100" aria-label="CSV upload and certificate generation progress"></progress>
   </section>

@@ -21,7 +21,22 @@ def certificate_filename(title):
 def init(app):
     def certificates_for_user(user_id):
         certs = []
-        for row in q(CERTS + " WHERE u.id=? ORDER BY s.date DESC", user_id):
+        for row in q(
+            CERTS
+            + """ WHERE u.id=? AND NOT EXISTS (
+                SELECT 1 FROM certificate_requests cr
+                WHERE cr.certificate_id=c.id AND cr.status!='sent'
+            ) AND (
+                s.organization_id IS NULL OR EXISTS (
+                    SELECT 1 FROM deliveries d
+                    WHERE d.certificate_id=c.id AND d.status='Sent'
+                ) OR EXISTS (
+                    SELECT 1 FROM certificate_requests cr
+                    WHERE cr.certificate_id=c.id AND cr.status='sent'
+                )
+            ) ORDER BY s.date DESC""",
+            user_id,
+        ):
             cert = dict(row)
             cert["download_filename"] = certificate_filename(cert["title"])
             certs.append(cert)
@@ -32,7 +47,9 @@ def init(app):
         if not g.user:
             return page("landing")
         if g.user["role"] == "admin":
-            return redirect("/admin/generator")
+            return redirect("/admin/organizations")
+        if g.user["role"] == "organization":
+            return redirect("/organization/dashboard")
         certs = certificates_for_user(g.user["id"])
         return page(
             "dashboard",
@@ -108,13 +125,70 @@ def init(app):
     @app.route("/verify")
     def verify():
         code = request.args.get("code", "").strip().upper()
-        cert = g.db.execute(CERTS + " WHERE c.code=?", (code,)).fetchone()
+        cert = g.db.execute(
+            CERTS
+            + """ WHERE c.code=? AND NOT EXISTS (
+                SELECT 1 FROM certificate_requests cr
+                WHERE cr.certificate_id=c.id AND cr.status!='sent'
+            ) AND (
+                s.organization_id IS NULL OR EXISTS (
+                    SELECT 1 FROM deliveries d
+                    WHERE d.certificate_id=c.id AND d.status='Sent'
+                ) OR EXISTS (
+                    SELECT 1 FROM certificate_requests cr
+                    WHERE cr.certificate_id=c.id AND cr.status='sent'
+                )
+            )""",
+            (code,),
+        ).fetchone()
+        verified_organization = None
+        verified_organization_is_host = False
+        if cert and cert["host_organization_id"]:
+            verified_organization = g.db.execute(
+                """SELECT id,name FROM organizations
+                WHERE id=? AND status='verified'""",
+                (cert["host_organization_id"],),
+            ).fetchone()
+            verified_organization_is_host = verified_organization is not None
+        if cert and not verified_organization and cert["organization"]:
+            verified_organization = g.db.execute(
+                """SELECT id,name FROM organizations
+                WHERE status='verified' AND lower(trim(name))=lower(trim(?))""",
+                (cert["organization"],),
+            ).fetchone()
         if g.user and g.user["role"] == "participant":
-            return page("participant_verify", code=code, cert=cert)
-        return page("verify", code=code, cert=cert)
+            return page(
+                "participant_verify",
+                code=code,
+                cert=cert,
+                verified_organization=verified_organization,
+                verified_organization_is_host=verified_organization_is_host,
+            )
+        return page(
+            "verify",
+            code=code,
+            cert=cert,
+            verified_organization=verified_organization,
+            verified_organization_is_host=verified_organization_is_host,
+        )
 
     def certificate_response(code, disposition):
-        cert = g.db.execute(CERTS + " WHERE c.code=?", (code,)).fetchone()
+        cert = g.db.execute(
+            CERTS
+            + """ WHERE c.code=? AND NOT EXISTS (
+                SELECT 1 FROM certificate_requests cr
+                WHERE cr.certificate_id=c.id AND cr.status!='sent'
+            ) AND (
+                s.organization_id IS NULL OR EXISTS (
+                    SELECT 1 FROM deliveries d
+                    WHERE d.certificate_id=c.id AND d.status='Sent'
+                ) OR EXISTS (
+                    SELECT 1 FROM certificate_requests cr
+                    WHERE cr.certificate_id=c.id AND cr.status='sent'
+                )
+            )""",
+            (code,),
+        ).fetchone()
         if not cert:
             abort(404)
         if not g.user or (

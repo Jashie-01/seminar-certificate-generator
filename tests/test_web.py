@@ -29,6 +29,50 @@ class WebTests(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
+    def complete_demo_seminar(self):
+        con = connect(self.db_path)
+        organization = con.execute(
+            "SELECT organization_id FROM users WHERE email=?",
+            ("microsoft.azure@example.com",),
+        ).fetchone()
+        seminar = con.execute(
+            "SELECT id FROM seminars WHERE organization_id=? ORDER BY id LIMIT 1",
+            (organization["organization_id"],),
+        ).fetchone()
+        con.execute(
+            "UPDATE seminars SET completed=1,active=0 WHERE id=?",
+            (seminar["id"],),
+        )
+        con.commit()
+        con.close()
+        return seminar["id"]
+
+    def add_delivery(
+        self, code, status="Failed", reason="Connection timed out", organization_id=None
+    ):
+        con = connect(self.db_path)
+        if organization_id is None:
+            organization_id = con.execute(
+                "SELECT organization_id FROM users WHERE email=?",
+                ("microsoft.azure@example.com",),
+            ).fetchone()["organization_id"]
+        seminar_id = con.execute(
+            """INSERT INTO seminars(title,date,organization_id)
+            VALUES(?,?,?)""",
+            (f"Delivery test {code}", "2026-12-10", organization_id),
+        ).lastrowid
+        certificate_id = con.execute(
+            "INSERT INTO certificates(code,user_id,seminar_id) VALUES(?,?,?)",
+            (code, 21, seminar_id),
+        ).lastrowid
+        delivery_id = con.execute(
+            "INSERT INTO deliveries(certificate_id,status,reason) VALUES(?,?,?)",
+            (certificate_id, status, reason),
+        ).lastrowid
+        con.commit()
+        con.close()
+        return delivery_id, seminar_id, certificate_id
+
     def test_api(self):
         body = {"title": "T", "date": "2026-12-01"}
         self.assertEqual(self.client.get("/api/seminars").status_code, 200)
@@ -163,6 +207,9 @@ class WebTests(unittest.TestCase):
             b"Brevo email API",
             b"Real email delivery has been tested on the deployed app",
             b"SertiPy is deployed and live on Render",
+            b"Organization",
+            b"seminar_applications",
+            b"Organization hosts and completes a seminar",
             b"Acquire",
             b"Validate",
             b"Clean",
@@ -183,12 +230,20 @@ class WebTests(unittest.TestCase):
         self.assertNotIn(b"Push to deploy", response.data)
 
     def test_resend_all(self):
+        self.add_delivery("CERT-ORG-RETRY-ALL")
         self.client.post(
-            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
         )
         with patch.dict(os.environ, {"BREVO_API_KEY": ""}):
-            self.assertEqual(self.client.post("/resend").status_code, 302)
-        self.assertEqual(self.client.get("/admin/logs").status_code, 200)
+            with patch("routes.organization.deliver") as deliver_mock:
+                self.assertEqual(self.client.post("/organization/resend").status_code, 302)
+        deliver_mock.assert_called_once()
+        self.assertEqual(self.client.get("/organization/logs").status_code, 200)
+        self.assertEqual(self.client.get("/admin/logs").status_code, 403)
 
     def test_pipeline_page_shows_latest_run_and_scrollable_history(self):
         self.client.post(
@@ -230,22 +285,16 @@ class WebTests(unittest.TestCase):
         self.assertIn(b" PHT", response.data)
 
     def test_failed_delivery_modal_can_resend_but_simulated_delivery_cannot(self):
-        con = connect(self.db_path)
-        con.execute("UPDATE deliveries SET status='Sent', reason=''")
-        delivery_id = con.execute(
-            "SELECT id FROM deliveries ORDER BY id LIMIT 1"
-        ).fetchone()["id"]
-        con.execute(
-            "UPDATE deliveries SET status='Failed', reason=? WHERE id=?",
-            ("Connection timed out", delivery_id),
-        )
-        con.commit()
-        con.close()
+        delivery_id, _, _ = self.add_delivery("CERT-ORG-RESEND")
 
         self.client.post(
-            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
         )
-        page = self.client.get("/admin/logs")
+        page = self.client.get("/organization/logs")
         details_modal = page.data.split(
             f'id="delivery-details-{delivery_id}"'.encode(), 1
         )[1].split(b"</dialog>", 1)[0]
@@ -255,9 +304,9 @@ class WebTests(unittest.TestCase):
         self.assertIn(b"recipient may receive a duplicate", details_modal)
         self.assertEqual(page.data.count(b'class="delivery-modal-resend"'), 1)
 
-        with patch("routes.admin.deliver") as deliver_mock:
+        with patch("routes.organization.deliver") as deliver_mock:
             response = self.client.post(
-                "/resend", data={"id": str(delivery_id)}
+                "/organization/resend", data={"id": str(delivery_id)}
             )
         self.assertEqual(response.status_code, 302)
         deliver_mock.assert_called_once()
@@ -267,17 +316,37 @@ class WebTests(unittest.TestCase):
         con.commit()
         con.close()
 
-        page = self.client.get("/admin/logs")
+        page = self.client.get("/organization/logs")
         self.assertNotIn(b'class="delivery-modal-resend"', page.data)
-        with patch("routes.admin.deliver") as deliver_mock:
-            self.client.post("/resend", data={"id": str(delivery_id)})
+        with patch("routes.organization.deliver") as deliver_mock:
+            self.client.post(
+                "/organization/resend", data={"id": str(delivery_id)}
+            )
         deliver_mock.assert_not_called()
 
     def test_delivery_logs_have_search_filters_and_resend_modal(self):
-        self.client.post(
-            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        delivery_ids = [
+            self.add_delivery(f"CERT-ORG-LOG-{number}")[0]
+            for number in range(1, 5)
+        ]
+        con = connect(self.db_path)
+        other_organization_id = con.execute(
+            """INSERT INTO organizations(name,status)
+            VALUES('Other Delivery Organization','verified')"""
+        ).lastrowid
+        con.commit()
+        con.close()
+        other_delivery_id, _, _ = self.add_delivery(
+            "CERT-OTHER-ORG-LOG", organization_id=other_organization_id
         )
-        page = self.client.get("/admin/logs")
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
+        page = self.client.get("/organization/logs")
 
         self.assertIn(b'id="delivery-search"', page.data)
         self.assertIn(b'id="delivery-status-filter"', page.data)
@@ -288,32 +357,38 @@ class WebTests(unittest.TestCase):
         self.assertIn(b"/static/js/delivery-search.js", page.data)
         self.assertIn(b"/static/js/modal.js", page.data)
         self.assertIn(b'data-delivery-row', page.data)
-        self.assertIn(
-            b'class="btn delivery-certificate-link"',
-            page.data,
-        )
-        self.assertIn(
-            b'href="/certificates/CERT-2026-SAMPLE01/preview" target="_blank" rel="noopener"',
-            page.data,
-        )
-        self.assertNotIn(b'delivery-certificate-button', page.data)
-        details_modal = page.data.split(b'id="delivery-details-1"', 1)[1]
+        self.assertIn(b"CERT-ORG-LOG-1", page.data)
+        self.assertNotIn(b"CERT-OTHER-ORG-LOG", page.data)
+        with patch("routes.organization.deliver") as deliver_mock:
+            blocked = self.client.post(
+                "/organization/resend", data={"id": str(other_delivery_id)}
+            )
+        self.assertEqual(blocked.status_code, 302)
+        deliver_mock.assert_not_called()
+        details_modal = page.data.split(
+            f'id="delivery-details-{delivery_ids[0]}"'.encode(), 1
+        )[1]
         details_modal = details_modal.split(b"</dialog>", 1)[0]
-        self.assertIn(b'class="btn delivery-certificate-link"', details_modal)
+        self.assertIn(b"Resend email", details_modal)
 
     def test_delivery_log_displays_philippines_time_and_keeps_utc_filter_value(self):
+        delivery_id, _, _ = self.add_delivery("CERT-ORG-TIME", status="Sent")
         con = connect(self.db_path)
         con.execute(
-            "UPDATE deliveries SET sent_at=? WHERE id=1",
-            ("2026-12-10 21:11:12",),
+            "UPDATE deliveries SET sent_at=? WHERE id=?",
+            ("2026-12-10 21:11:12", delivery_id),
         )
         con.commit()
         con.close()
 
         self.client.post(
-            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
         )
-        page = self.client.get("/admin/logs")
+        page = self.client.get("/organization/logs")
 
         self.assertIn(b"Time (PHT, UTC+8)", page.data)
         self.assertIn(b"Dec 11, 2026, 5:11:12 AM PHT", page.data)
@@ -323,40 +398,56 @@ class WebTests(unittest.TestCase):
         long_name = "Participant With An Exceptionally Long Display Name"
         long_email = "participant.with.a.very.long.email.address@example.com"
         long_seminar = "A Long Seminar Title For Delivery Log Modal Details"
+        delivery_id, seminar_id, _ = self.add_delivery("CERT-ORG-LONG-VALUES")
         con = connect(self.db_path)
         con.execute(
             "UPDATE users SET name=?,email=? WHERE id=21",
             (long_name, long_email),
         )
         con.execute(
-            "UPDATE seminars SET title=? WHERE id=1",
-            (long_seminar,),
+            "UPDATE seminars SET title=? WHERE id=?",
+            (long_seminar, seminar_id),
         )
         con.commit()
         con.close()
 
         self.client.post(
-            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
         )
-        page = self.client.get("/admin/logs")
+        page = self.client.get("/organization/logs")
 
         self.assertIn(b'class="delivery-log-value"', page.data)
         self.assertIn(f'title="{long_name}"'.encode(), page.data)
         self.assertIn(f'title="{long_email}"'.encode(), page.data)
         self.assertIn(f"<dd>{long_email}</dd>".encode(), page.data)
         self.assertIn(f"<dd>{long_seminar}</dd>".encode(), page.data)
-        self.assertIn(b'data-modal-open="delivery-details-1"', page.data)
+        self.assertIn(
+            f'data-modal-open="delivery-details-{delivery_id}"'.encode(),
+            page.data,
+        )
 
     def test_resend_queue_includes_failures_older_than_recent_log_limit(self):
+        old_delivery_id, _, _ = self.add_delivery(
+            "CERT-ORG-OLD-FAILURE", reason="Old failure"
+        )
         con = connect(self.db_path)
         con.execute(
-            "UPDATE deliveries SET status='Failed', reason='Old failure', "
-            "sent_at='2000-01-01 00:00:00' WHERE id=1"
+            "UPDATE deliveries SET sent_at='2000-01-01 00:00:00' WHERE id=?",
+            (old_delivery_id,),
         )
-        for number in range(21, 121):
+        organization_id = con.execute(
+            "SELECT organization_id FROM users WHERE email=?",
+            ("microsoft.azure@example.com",),
+        ).fetchone()["organization_id"]
+        for number in range(1, 101):
             cursor = con.execute(
-                "INSERT INTO seminars(title,date) VALUES(?,?)",
-                (f"Delivery test seminar {number}", "2026-12-10"),
+                """INSERT INTO seminars(title,date,organization_id)
+                VALUES(?,?,?)""",
+                (f"Delivery test seminar {number}", "2026-12-10", organization_id),
             )
             seminar_id = cursor.lastrowid
             certificate = con.execute(
@@ -371,27 +462,32 @@ class WebTests(unittest.TestCase):
         con.close()
 
         self.client.post(
-            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
         )
-        page = self.client.get("/admin/logs")
+        page = self.client.get("/organization/logs")
         log_body = page.data.split(b"<tbody>", 1)[1].split(b"</tbody>", 1)[0]
 
         self.assertEqual(page.data.count(b"data-delivery-row"), 100)
-        self.assertNotIn(b"CERT-2026-SAMPLE01", log_body)
-        self.assertIn(b"CERT-2026-SAMPLE01", page.data)
-        self.assertIn(b"Resend queue (5)", page.data)
-        self.assertIn(b"Retry all failed deliveries across the full delivery history.", page.data)
+        self.assertNotIn(b"CERT-ORG-OLD-FAILURE", log_body)
+        self.assertIn(b"CERT-ORG-OLD-FAILURE", page.data)
+        self.assertIn(b"Resend queue (1)", page.data)
+        self.assertIn(
+            b"Retry all failed deliveries for this organization.", page.data
+        )
 
     def test_resend_queue_modal_shows_empty_state(self):
-        con = connect(self.db_path)
-        con.execute("UPDATE deliveries SET status='Sent'")
-        con.commit()
-        con.close()
-
         self.client.post(
-            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
         )
-        page = self.client.get("/admin/logs")
+        page = self.client.get("/organization/logs")
 
         self.assertIn(b"Resend queue (0)", page.data)
         self.assertIn(b"No failed deliveries.", page.data)
@@ -529,18 +625,7 @@ class WebTests(unittest.TestCase):
 
     def test_admin_pages_edit_delete(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
-        events_page = self.client.get("/admin/events")
-        self.assertEqual(events_page.status_code, 200)
-        for field in ("event-title", "event-date", "event-hours", "edit-title-1", "edit-date-1", "edit-hours-1"):
-            self.assertIn(f'for="{field}"'.encode(), events_page.data)
-        self.assertIn(b'<div class="event-form-actions"><button type="submit">Save event</button></div>', events_page.data)
-        self.assertIn(b'data-modal-open="edit-event-1"', events_page.data)
-        self.assertIn(b'<dialog class="app-modal" id="edit-event-1"', events_page.data)
-        self.assertIn(b'action="/seminars/1/edit"', events_page.data)
-        self.assertIn(b'class="event-action-buttons"', events_page.data)
-        self.assertIn(b'/static/js/modal.js', events_page.data)
-        self.assertNotIn(b"<details>", events_page.data)
-        for tab in ("events", "participants", "generator", "logs", "pipeline", "profile"):
+        for tab in ("organizations", "pipeline", "profile"):
             response = self.client.get(f"/admin/{tab}")
             self.assertEqual(response.status_code, 200)
             self.assertNotIn(b"/static/landing.css", response.data)
@@ -553,24 +638,426 @@ class WebTests(unittest.TestCase):
             self.assertIn(b'action="/logout"', header)
             self.assertNotIn(b'class="landing-footer"', response.data)
             self.assertNotIn(b'class="participant-footer"', response.data)
-        participants_page = self.client.get("/admin/participants")
-        self.assertIn(b'class="upload-heading participants-heading"', participants_page.data)
-        self.assertIn(b"Total participants", participants_page.data)
-        self.assertIn(b"Organizations", participants_page.data)
-        self.assertNotIn(b"Missing student IDs", participants_page.data)
-        self.assertNotIn(b'name="student_id"', participants_page.data)
-        self.assertNotIn(b"<th>ID</th>", participants_page.data)
-        self.assertIn(b'<a class="btn" href="/admin/generator">Upload a CSV</a>', participants_page.data)
-        self.assertIn(b'data-modal-open="add-participant"', participants_page.data)
-        self.assertIn(b'action="/participants/add"', participants_page.data)
-        self.assertIn(b'id="organization-filter"', participants_page.data)
-        self.assertIn(b'data-participant-row', participants_page.data)
-        self.assertIn(b'class="event-action-buttons"', participants_page.data)
-        self.assertIn(b'<dialog class="app-modal" id="edit-participant-', participants_page.data)
-        self.assertIn(b'participants-scrollable', participants_page.data)
-        self.assertIn(b'/static/js/participants-search.js', participants_page.data)
-        self.assertEqual(self.client.post("/seminars/1/delete").status_code, 302)
+            self.assertNotIn(b"Certificate requests", response.data)
+            self.assertNotIn(b"Delivery Logs", response.data)
+            self.assertNotIn(b'href="/admin/participants"', response.data)
+            self.assertNotIn(b'href="/admin/events"', response.data)
+            self.assertNotIn(b'href="/admin/generator"', response.data)
+        self.assertEqual(self.client.get("/admin/events").status_code, 404)
+        self.assertEqual(self.client.get("/admin/generator").status_code, 404)
+        self.assertEqual(self.client.get("/admin/logs").status_code, 404)
+        self.assertEqual(
+            self.client.get("/admin/certificate-requests").status_code, 404
+        )
+        self.assertEqual(self.client.post("/import").status_code, 404)
+        self.assertEqual(self.client.post("/admin/check").status_code, 405)
+        self.assertEqual(self.client.get("/admin/preview").status_code, 404)
+        self.assertEqual(self.client.get("/organization/generator").status_code, 403)
+        removed_page = self.client.get("/admin/participants")
+        self.assertEqual(removed_page.status_code, 302)
+        self.assertEqual(removed_page.location, "/admin/organizations")
         self.assertEqual(self.client.post("/participants/22/delete").status_code, 302)
+
+    def test_admin_can_manage_organizations_and_participant_affiliations(self):
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        page = self.client.get("/admin/organizations")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Organizations", page.data)
+        self.assertIn(
+            b"College of Information and Communications Technology", page.data
+        )
+        self.assertIn(b"1 participant", page.data)
+
+        con = connect(self.db_path)
+        organization = con.execute(
+            "SELECT id FROM organizations WHERE name=?",
+            ("College of Information and Communications Technology",),
+        ).fetchone()
+        con.close()
+
+        edited = self.client.post(
+            f"/admin/organizations/{organization['id']}/edit",
+            data={"name": "Pangasinan State University"},
+        )
+        self.assertEqual(edited.location, "/admin/organizations")
+        con = connect(self.db_path)
+        affiliation = con.execute(
+            "SELECT college FROM users WHERE id=21"
+        ).fetchone()["college"]
+        con.close()
+        self.assertEqual(affiliation, "Pangasinan State University")
+
+        added = self.client.post(
+            "/admin/organizations/add",
+            data={
+                "name": "Another Organization",
+                "contact_name": "Org Contact",
+                "contact_email": "org-contact@example.org",
+            },
+        )
+        self.assertEqual(added.location, "/admin/organizations")
+        duplicate = self.client.post(
+            "/admin/organizations/add",
+            data={
+                "name": "another organization",
+                "contact_name": "Org Contact",
+                "contact_email": "another-contact@example.org",
+            },
+        )
+        self.assertEqual(duplicate.location, "/admin/organizations")
+        self.assertIn(b"already exists", self.client.get("/admin/organizations").data)
+
+        deleted = self.client.post(
+            f"/admin/organizations/{organization['id']}/delete"
+        )
+        self.assertEqual(deleted.location, "/admin/organizations")
+        con = connect(self.db_path)
+        affiliation = con.execute(
+            "SELECT college FROM users WHERE id=21"
+        ).fetchone()["college"]
+        con.close()
+        self.assertEqual(affiliation, "")
+
+    def test_organization_application_needs_admin_approval_for_public_badge(self):
+        response = self.client.get("/organizations/apply")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Apply for organization verification", response.data)
+
+        invalid_website = self.client.post(
+            "/organizations/apply",
+            data={
+                "name": "Example Cloud Organization",
+                "contact_name": "Ari Applicant",
+                "contact_email": "ari@example.org",
+                "website": "javascript:alert(1)",
+                "application": "Please review our organization.",
+            },
+        )
+        self.assertEqual(invalid_website.location, "/organizations/apply")
+        con = connect(self.db_path)
+        count = con.execute(
+            "SELECT COUNT(*) FROM organizations WHERE name=?",
+            ("Example Cloud Organization",),
+        ).fetchone()[0]
+        con.execute(
+            "UPDATE users SET college=? WHERE id=21",
+            ("Example Cloud Organization",),
+        )
+        con.commit()
+        con.close()
+        self.assertEqual(count, 0)
+
+        application = self.client.post(
+            "/organizations/apply",
+            data={
+                "name": "Example Cloud Organization",
+                "contact_name": "Ari Applicant",
+                "contact_email": "ari@example.org",
+                "website": "https://example.org",
+                "application": "Please review our organization.",
+                "status": "verified",
+            },
+        )
+        self.assertEqual(application.location, "/organizations/apply")
+        con = connect(self.db_path)
+        organization = con.execute(
+            "SELECT id,status FROM organizations WHERE name=?",
+            ("Example Cloud Organization",),
+        ).fetchone()
+        con.close()
+        self.assertEqual(organization["status"], "pending")
+        self.assertEqual(
+            self.client.get(f"/organizations/{organization['id']}").status_code,
+            404,
+        )
+        self.assertNotIn(
+            b"Participant organization verified",
+            self.client.get("/verify?code=CERT-2026-SAMPLE01").data,
+        )
+        self.assertNotIn(
+            b"Example Cloud Organization", self.client.get("/organizations").data
+        )
+
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        admin_page = self.client.get("/admin/organizations")
+        self.assertIn(b"ari@example.org", admin_page.data)
+        self.assertIn(b"Please review our organization.", admin_page.data)
+        approved = self.client.post(
+            f"/admin/organizations/{organization['id']}/approve"
+        )
+        self.assertEqual(approved.location, "/admin/organizations")
+        directory = self.client.get("/organizations")
+        self.assertIn(b"Example Cloud Organization", directory.data)
+        self.assertIn(
+            b"Participant organization verified",
+            self.client.get("/verify?code=CERT-2026-SAMPLE01").data,
+        )
+        profile = self.client.get(f"/organizations/{organization['id']}")
+        self.assertIn(b"Verified organization", profile.data)
+
+        self.client.post(f"/admin/organizations/{organization['id']}/unverify")
+        self.assertEqual(
+            self.client.get(f"/organizations/{organization['id']}").status_code,
+            404,
+        )
+
+    def test_completed_participants_csv_download(self):
+        con = connect(self.db_path)
+        organization = con.execute(
+            "SELECT organization_id FROM users WHERE email=?",
+            ("microsoft.azure@example.com",),
+        ).fetchone()
+        seminar = con.execute(
+            "SELECT id FROM seminars WHERE organization_id=? ORDER BY id LIMIT 1",
+            (organization["organization_id"],),
+        ).fetchone()
+        con.execute(
+            """INSERT OR REPLACE INTO seminar_applications(
+                seminar_id,user_id,status,attended
+            ) VALUES(?,21,'approved',1)""",
+            (seminar["id"],),
+        )
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
+        response = self.client.get(
+            f"/organization/seminars/{seminar['id']}/completed.csv"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, "text/csv")
+        self.assertIn(b"name,email,organization", response.data)
+        self.assertIn(b"Juan dela Cruz", response.data)
+
+    def test_certificate_request_workflow_is_retired_and_preserves_existing_rows(self):
+        con = connect(self.db_path)
+        organization_id = con.execute(
+            "SELECT organization_id FROM users WHERE email=?",
+            ("microsoft.azure@example.com",),
+        ).fetchone()["organization_id"]
+        seminar_id = con.execute(
+            """INSERT INTO seminars(title,date,organization_id,completed)
+            VALUES(?,?,?,1)""",
+            ("Archived Request Seminar", "2026-12-10", organization_id),
+        ).lastrowid
+        application_id = con.execute(
+            """INSERT INTO seminar_applications(seminar_id,user_id,status,attended)
+            VALUES(?,21,'approved',1)""",
+            (seminar_id,),
+        ).lastrowid
+        request_id = con.execute(
+            "INSERT INTO certificate_requests(application_id) VALUES(?)",
+            (application_id,),
+        ).lastrowid
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
+        seminar_page = self.client.get(f"/organization/seminars/{seminar_id}")
+        self.assertEqual(seminar_page.status_code, 200)
+        self.assertNotIn(b"Certificate requests", seminar_page.data)
+        self.assertEqual(
+            self.client.get("/organization/certificate-requests").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(f"/organization/seminars/{seminar_id}/certificates").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/organization/certificate-requests/{request_id}/approve"
+            ).status_code,
+            404,
+        )
+
+        self.assertEqual(
+            self.client.post(
+                f"/organization/seminars/{seminar_id}/applications/"
+                f"{application_id}/attendance",
+                data={"attended": "no"},
+            ).status_code,
+            302,
+        )
+
+        self.client.post("/logout")
+        self.client.post(
+            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
+        )
+        self.assertEqual(
+            self.client.get("/admin/certificate-requests").status_code, 404
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/admin/certificate-requests/{request_id}/create"
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/admin/certificate-requests/{request_id}/send"
+            ).status_code,
+            404,
+        )
+        con = connect(self.db_path)
+        preserved_request = con.execute(
+            "SELECT id,status FROM certificate_requests WHERE id=?",
+            (request_id,),
+        ).fetchone()
+        con.close()
+        self.assertEqual(preserved_request["status"], "requested")
+
+    def test_participant_cannot_manage_organizations(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        self.assertEqual(self.client.get("/admin/organizations").status_code, 403)
+        self.assertEqual(self.client.get("/organization/participants").status_code, 403)
+        self.assertEqual(self.client.get("/organization/logs").status_code, 403)
+        self.assertEqual(self.client.get("/organization/applications/1").status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                "/admin/organizations/add", data={"name": "Restricted"}
+            ).status_code,
+            403,
+        )
+
+    def test_organization_can_view_applicant_and_only_its_delivered_certificates(self):
+        con = connect(self.db_path)
+        organization_id = con.execute(
+            "SELECT organization_id FROM users WHERE email=?",
+            ("microsoft.azure@example.com",),
+        ).fetchone()["organization_id"]
+        other_organization_id = con.execute(
+            """INSERT INTO organizations(name,status)
+            VALUES('Applicant Details Other Org','verified')"""
+        ).lastrowid
+        seminar_ids = {}
+        for key, title, owner_id in (
+            ("first", "Owned Seminar One", organization_id),
+            ("second", "Owned Seminar Two", organization_id),
+            ("failed", "Owned Failed Seminar", organization_id),
+            ("simulated", "Owned Simulated Seminar", organization_id),
+            ("other", "Other Organization Seminar", other_organization_id),
+            ("legacy", "Owned Archived Request Seminar", organization_id),
+        ):
+            seminar_ids[key] = con.execute(
+                """INSERT INTO seminars(title,date,organization_id)
+                VALUES(?,?,?)""",
+                (title, "2026-12-10", owner_id),
+            ).lastrowid
+
+        application_id = con.execute(
+            """INSERT INTO seminar_applications(seminar_id,user_id,status,attended)
+            VALUES(?,21,'approved',1)""",
+            (seminar_ids["first"],),
+        ).lastrowid
+        legacy_application_id = con.execute(
+            """INSERT INTO seminar_applications(seminar_id,user_id,status,attended)
+            VALUES(?,21,'approved',1)""",
+            (seminar_ids["legacy"],),
+        ).lastrowid
+        certificate_statuses = (
+            ("CERT-ORG-EARNED-1", "first", "Sent"),
+            ("CERT-ORG-EARNED-2", "second", "Sent"),
+            ("CERT-ORG-FAILED", "failed", "Failed"),
+            ("CERT-ORG-SIMULATED", "simulated", "Simulated"),
+            ("CERT-OTHER-ORG-EARNED", "other", "Sent"),
+            ("CERT-ORG-LEGACY-PENDING", "legacy", "Sent"),
+        )
+        certificate_ids = {}
+        for code, seminar_key, delivery_status in certificate_statuses:
+            certificate_ids[code] = con.execute(
+                "INSERT INTO certificates(code,user_id,seminar_id) VALUES(?,?,?)",
+                (code, 21, seminar_ids[seminar_key]),
+            ).lastrowid
+            con.execute(
+                "INSERT INTO deliveries(certificate_id,status) VALUES(?,?)",
+                (certificate_ids[code], delivery_status),
+            )
+        con.execute(
+            """INSERT INTO certificate_requests(application_id,certificate_id,status)
+            VALUES(?,?,'requested')""",
+            (
+                legacy_application_id,
+                certificate_ids["CERT-ORG-LEGACY-PENDING"],
+            ),
+        )
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
+        seminar_page = self.client.get(f"/organization/seminars/{seminar_ids['first']}")
+        applicants_page = self.client.get("/organization/participants")
+        for page in (seminar_page, applicants_page):
+            self.assertIn(
+                f'href="/organization/applications/{application_id}"'.encode(),
+                page.data,
+            )
+        details = self.client.get(f"/organization/applications/{application_id}")
+        self.assertEqual(details.status_code, 200)
+        self.assertIn(b"Juan dela Cruz", details.data)
+        self.assertIn(b"participant1@example.com", details.data)
+        self.assertIn(b"Certificates earned from Microsoft Azure (Demo)", details.data)
+        self.assertIn(b"CERT-ORG-EARNED-1", details.data)
+        self.assertIn(b"CERT-ORG-EARNED-2", details.data)
+        for hidden_code in (
+            b"CERT-ORG-FAILED",
+            b"CERT-ORG-SIMULATED",
+            b"CERT-OTHER-ORG-EARNED",
+            b"CERT-ORG-LEGACY-PENDING",
+        ):
+            self.assertNotIn(hidden_code, details.data)
+        with patch("services.certificate.get_qr", return_value=None):
+            preview = self.client.get(
+                "/organization/certificates/CERT-ORG-EARNED-1/preview"
+            )
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.mimetype, "application/pdf")
+        self.assertTrue(preview.data.startswith(b"%PDF"))
+        self.assertEqual(
+            self.client.get(
+                "/organization/certificates/CERT-OTHER-ORG-EARNED/preview"
+            ).status_code,
+            404,
+        )
+
+        con = connect(self.db_path)
+        other_application_id = con.execute(
+            "INSERT INTO seminar_applications(seminar_id,user_id) VALUES(?,21)",
+            (seminar_ids["other"],),
+        ).lastrowid
+        con.commit()
+        con.close()
+        self.assertEqual(
+            self.client.get(
+                f"/organization/applications/{other_application_id}"
+            ).status_code,
+            404,
+        )
 
     def test_add_participant_creates_certificate_and_password_setup(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
@@ -588,7 +1075,7 @@ class WebTests(unittest.TestCase):
                 },
             )
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/admin/participants")
+        self.assertEqual(response.location, "/admin/organizations")
         deliver_mock.assert_called_once()
         setup_mock.assert_called_once()
 
@@ -702,7 +1189,7 @@ class WebTests(unittest.TestCase):
         )
         setup_mock.assert_called_once()
         self.assertIn(
-            "If that email belongs to a participant",
+            "If that email belongs to an active account",
             self.client.get("/password-setup").get_data(as_text=True),
         )
 
@@ -712,48 +1199,37 @@ class WebTests(unittest.TestCase):
             )
         unknown_mock.assert_not_called()
 
-    def test_events_scroll_after_eight_rows(self):
-        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
-        con = connect(self.db_path)
-        con.execute("DELETE FROM seminars WHERE id > 8")
-        con.commit()
-        con.close()
-
-        page = self.client.get("/admin/events")
-        self.assertNotIn(b"events-scrollable", page.data)
-        self.assertNotIn(b'tabindex="0"', page.data)
-
-        self.client.post("/seminars", data={"title": "Seminar 9", "date": "2026-12-10", "hours": "4"})
-        page = self.client.get("/admin/events")
-        self.assertIn(b"events-scrollable", page.data)
-        self.assertIn(b'tabindex="0" aria-label="Scrollable events list"', page.data)
-
-    def test_events_live_search_markup(self):
-        self.client.post(
-            "/login", data={"email": "admin1@example.com", "password": "Test1234!"}
-        )
-        page = self.client.get("/admin/events")
-        self.assertEqual(page.status_code, 200)
-        self.assertNotIn(b'<label class="field-label" for="event-search">', page.data)
-        self.assertIn(b'aria-label="Search events by title"', page.data)
-        self.assertIn(b'type="search" placeholder="Search by event title"', page.data)
-        self.assertIn(b'data-search="Python Seminar 1"', page.data)
-        self.assertNotIn(b'data-search="Python Seminar 1 2026-11-01 4"', page.data)
-        self.assertIn(b'data-event-date="2026-11-01"', page.data)
-        self.assertIn(b'id="event-date-filter"', page.data)
-        self.assertIn(b'<option value="upcoming">Upcoming</option>', page.data)
-        self.assertIn(b'<option value="past">Past</option>', page.data)
-        self.assertIn(b'data-no-results', page.data)
-        self.assertIn(b'/static/js/events-search.js', page.data)
-        script = self.client.get("/static/js/events-search.js")
-        self.assertEqual(script.status_code, 200)
-        self.assertIn(b'addEventListener("input"', script.data)
-        self.assertIn(b'addEventListener("change"', script.data)
-
     def test_batch_generator_steps_and_attendee_csv_template(self):
-        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
-        page = self.client.get("/admin/generator")
-        self.assertIn(b'method="post" action="/import" enctype="multipart/form-data"', page.data)
+        seminar_id = self.complete_demo_seminar()
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
+        page = self.client.get("/organization/generator")
+        self.assertIn(
+            b'method="post" action="/organization/generator/import"',
+            page.data,
+        )
+        self.assertIn(b'data-check-url="/organization/generator/check"', page.data)
+        self.assertIn(b'data-preview-url="/organization/generator/preview"', page.data)
+        self.assertIn(b"Events", page.data)
+        self.assertIn(b"Batch Generator", page.data)
+        self.assertIn(f'value="{seminar_id}"'.encode(), page.data)
+        self.assertNotIn(b'value="1"', page.data)
+        self.assertEqual(
+            self.client.post(
+                "/organization/generator/import",
+                data={
+                    "seminar_id": "1",
+                    "file": (io.BytesIO(b"name,email\nForeign,foreign@example.com\n"), "attendees.csv"),
+                },
+                content_type="multipart/form-data",
+            ).status_code,
+            404,
+        )
         self.assertIn(b'name="csrf"', page.data)
         self.assertIn(b'href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv"', page.data)
         step_one = page.data.index(b'id="step-1-title"')
@@ -767,12 +1243,10 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'name="signatory2_title"', page.data)
         self.assertIn(b'<button id="generate" type="submit" disabled>', page.data)
         self.assertIn(b'id="step-3-state"', page.data)
-        self.assertIn(b'href="/admin/logs">View delivery logs</a>', page.data)
-        self.assertNotIn(b"Delivery log", page.data)
-        self.assertNotIn(b"Resend queue", page.data)
+        self.assertIn(b'href="/organization/participants">View participants</a>', page.data)
         script = self.client.get("/static/js/upload.js")
         self.assertEqual(script.status_code, 200)
-        self.assertIn(b'fetch("/admin/check"', script.data)
+        self.assertIn(b'fetch(form.dataset.checkUrl', script.data)
         self.assertIn(b'XMLHttpRequest()', script.data)
         self.assertIn(b'progress.value = 100', script.data)
         self.assertNotIn(b'progress.removeAttribute("value")', script.data)
@@ -780,17 +1254,20 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'signatory2_title: signatoryInputs[3].value', script.data)
         template = self.client.get("/static/downloads/attendee-template.csv")
         self.assertEqual(template.status_code, 200)
-        self.assertIn(b"name,email,organization", template.data)
+        self.assertIn(b'"name","email","organization"', template.data)
         self.assertNotIn(b"student_id", template.data)
-        logs_page = self.client.get("/admin/logs")
-        self.assertIn(b"Delivery log", logs_page.data)
-        self.assertIn(b"Resend queue", logs_page.data)
-
     def test_sample_pdf_preview_uses_editor_template(self):
-        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
-        with patch("routes.admin.make_pdf", return_value=b"%PDF-preview") as make_pdf_mock:
+        seminar_id = self.complete_demo_seminar()
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
+        with patch("routes.organization.make_pdf", return_value=b"%PDF-preview") as make_pdf_mock:
             response = self.client.get(
-                "/admin/preview?seminar_id=1&template=Custom+wording+for+%7Bevent_title%7D"
+                f"/organization/generator/preview?seminar_id={seminar_id}&template=Custom+wording+for+%7Bevent_title%7D"
                 "&signatory1_name=Alex+Smith&signatory1_title=Dean"
                 "&signatory2_name=Jamie+Lee&signatory2_title=Organizer"
             )
@@ -809,12 +1286,19 @@ class WebTests(unittest.TestCase):
         )
 
     def test_import_saves_signatories_for_selected_seminar(self):
-        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
-        with patch("routes.admin.deliver") as deliver_mock:
+        seminar_id = self.complete_demo_seminar()
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
+        with patch("routes.organization.deliver") as deliver_mock:
             response = self.client.post(
-                "/import",
+                "/organization/generator/import",
                 data={
-                    "seminar_id": "1",
+                    "seminar_id": str(seminar_id),
                     "template": "for participating in {event_title}",
                     "signatory1_name": "Alex Smith",
                     "signatory1_title": "Dean",
@@ -837,28 +1321,57 @@ class WebTests(unittest.TestCase):
         con = connect(self.db_path)
         signatories = con.execute(
             """SELECT signatory1_name,signatory1_title,signatory2_name,signatory2_title
-            FROM seminars WHERE id=1"""
+            FROM seminars WHERE id=?""",
+            (seminar_id,),
+        ).fetchone()
+        certificate = con.execute(
+            "SELECT code FROM certificates WHERE seminar_id=? AND user_id=("
+            "SELECT id FROM users WHERE email='taylor@example.com')",
+            (seminar_id,),
         ).fetchone()
         con.close()
         self.assertEqual(
             tuple(signatories),
             ("Alex Smith", "Dean", "Jamie Lee", "Organizer"),
         )
+        self.assertIsNotNone(certificate)
+        self.assertEqual(
+            self.client.get(f"/api/certificates/{certificate['code']}").status_code,
+            404,
+        )
+        con = connect(self.db_path)
+        con.execute(
+            "INSERT INTO deliveries(certificate_id,status) "
+            "SELECT id,'Sent' FROM certificates WHERE code=?",
+            (certificate["code"],),
+        )
+        con.commit()
+        con.close()
+        self.assertEqual(
+            self.client.get(f"/api/certificates/{certificate['code']}").status_code,
+            200,
+        )
 
     def test_import_ajax_returns_json_and_preserves_flash_message(self):
-        self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
         response = self.client.post(
-            "/import",
+            "/organization/generator/import",
             data={},
             headers={"X-Requested-With": "XMLHttpRequest"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.get_json(),
-            {"redirect": "/admin/generator", "success": False},
+            {"redirect": "/organization/generator", "success": False},
         )
-        page = self.client.get("/admin/generator")
-        self.assertIn(b"Choose an event and a CSV file.", page.data)
+        page = self.client.get("/organization/generator")
+        self.assertIn(b"Choose a completed seminar and a CSV file.", page.data)
 
     def test_participant_pages(self):
         self.client.post(
@@ -926,7 +1439,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/login")
         login_page = self.client.get(response.location)
-        self.assertIn(b"Participant accounts are created by seminar organizers.", login_page.data)
+        self.assertIn(b"Create a participant account when applying", login_page.data)
         self.assertIn(b'href="/password-setup"', login_page.data)
         self.assertNotIn(b'href="/register"', login_page.data)
         self.assertIn(b'action="/login"', login_page.data)
@@ -965,20 +1478,31 @@ class WebTests(unittest.TestCase):
             },
         ):
             local = self.client.get("/login")
-            self.assertIn(b'action="/login/demo"', local.data)
-            self.assertIn(b'name="role"', local.data)
-            self.assertNotIn(b'Test1234!', local.data)
-            response = self.client.post("/login/demo", data={"role": "admin"})
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/")
+            self.assertIn(b'data-sample-email="admin1@example.com"', local.data)
+            self.assertIn(b'data-sample-email="participant1@example.com"', local.data)
+            self.assertIn(b'data-sample-email="microsoft.azure@example.com"', local.data)
+            self.assertIn(b"Microsoft Azure (Demo)", local.data)
+            self.assertIn(b'data-sample-password="Test1234!"', local.data)
+            self.assertIn(b"/static/js/sample-login.js", local.data)
+            self.assertNotIn(b'action="/login/demo"', local.data)
+            organization_login = self.client.post(
+                "/login",
+                data={
+                    "email": "microsoft.azure@example.com",
+                    "password": "Test1234!",
+                },
+            )
+        self.assertEqual(organization_login.status_code, 302)
+        self.assertEqual(organization_login.location, "/")
+        self.assertEqual(self.client.get("/organization/dashboard").status_code, 200)
 
         with self.client.session_transaction() as browser_session:
             browser_session.clear()
         with patch.dict(os.environ, {"RENDER": "true"}):
             deployed = self.client.get("/login")
-            blocked = self.client.post("/login/demo", data={"role": "admin"})
-        self.assertNotIn(b'action="/login/demo"', deployed.data)
-        self.assertEqual(blocked.status_code, 404)
+        self.assertNotIn(b"data-sample-email", deployed.data)
+        self.assertNotIn(b"data-sample-password", deployed.data)
+        self.assertEqual(self.client.post("/login/demo").status_code, 404)
 
     def test_login_error_message_stays_in_form_panel(self):
         self.client.post(
@@ -1043,7 +1567,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(download.mimetype, "application/pdf")
         self.assertEqual(
             download.headers["Content-Disposition"],
-            'attachment; filename="Python_Seminar_1.pdf"',
+            'attachment; filename="Azure_Fundamentals.pdf"',
         )
         self.assertEqual(
             make_pdf_mock.call_args[1]["signatories"],
@@ -1079,7 +1603,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(preview.mimetype, "application/pdf")
         self.assertEqual(
             preview.headers["Content-Disposition"],
-            'inline; filename="Python_Seminar_1.pdf"',
+            'inline; filename="Azure_Fundamentals.pdf"',
         )
         self.assertEqual(make_pdf_mock.call_args.args[3], "CERT-2026-SAMPLE01")
 
@@ -1093,7 +1617,7 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'class="certificate-preview-trigger"', certificates)
         self.assertIn(b'class="app-modal certificate-preview-dialog"', certificates)
         self.assertIn(
-            b'aria-label="Preview of the issued certificate for Python Seminar 3"',
+            b'aria-label="Preview of the issued certificate for Cybersecurity Awareness"',
             certificates,
         )
         self.assertIn(
@@ -1101,13 +1625,13 @@ class WebTests(unittest.TestCase):
             certificates,
         )
         self.assertIn(
-            b'title="Issued certificate for Python Seminar 3"',
+            b'title="Issued certificate for Cybersecurity Awareness"',
             certificates,
         )
         self.assertNotIn(b"certificate-template-paper", certificates)
         self.assertIn(b'aria-label="Exit certificate preview"', certificates)
         self.assertIn(b'class="btn certificate-verify-button"', certificates)
-        self.assertIn(b'download="Python_Seminar_3.pdf"', certificates)
+        self.assertIn(b'download="Cybersecurity_Awareness.pdf"', certificates)
         self.assertIn(
             b'href="/verify?code=CERT-2026-SAMPLE03#verify"', certificates
         )
@@ -1152,6 +1676,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         participant_nav = response.data.split(b'<nav class="participant-nav"', 1)[1].split(b"</nav>", 1)[0]
         self.assertNotIn(b'href="/events"', participant_nav)
+        self.assertIn(b'href="/organizations"', participant_nav)
         self.assertIn(b'href="/profile" class="on"', participant_nav)
         self.assertIn(b"Your profile", response.data)
 

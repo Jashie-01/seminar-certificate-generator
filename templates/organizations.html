@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="organization-public-page" aria-labelledby="organizations-heading">
+  <div class="section-heading">
+    <h1 id="organizations-heading">Verified organizations</h1>
+    <p>These organizations have been reviewed and approved by a SertiPy administrator.</p>
+  </div>
+  {% if organizations %}
+  <div class="verified-organizations-grid">
+    {% for organization in organizations %}
+    <article class="verified-organization-card">
+      <span class="verified-badge">Verified organization</span>
+      <h2>{{ organization.name }}</h2>
+      <p>{{ organization.participant_count }} participant{{ '' if organization.participant_count == 1 else 's' }} with this affiliation</p>
+      <a class="btn" href="/organizations/{{ organization.id }}">View organization</a>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="organization-empty">No organizations have been verified yet.</p>
+  {% endif %}
+  {% if not g.user or g.user.role != 'participant' %}
+  <p class="organization-apply-link">Represent an organization?
+    <a href="/organizations/apply">Apply for verification</a>
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

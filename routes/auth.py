@@ -1,6 +1,7 @@
 """Auth routes."""
 
 import os
+from urllib.parse import urlsplit
 from flask import abort, current_app, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from routes.common import absolute_url, page
@@ -24,48 +25,67 @@ def local_demo_logins_enabled():
     )
 
 
+DEMO_ACCOUNTS = (
+    {"label": "Admin", "role": "admin", "email": "admin1@example.com"},
+    {
+        "label": "Participant",
+        "role": "participant",
+        "email": "participant1@example.com",
+    },
+    {
+        "label": "Microsoft Azure (Demo)",
+        "role": "organization",
+        "email": "microsoft.azure@example.com",
+    },
+)
+
+
+def safe_next_url(value):
+    if not value:
+        return None
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+    if (
+        parsed.scheme
+        or parsed.netloc
+        or not parsed.path.startswith("/")
+        or value.startswith("//")
+        or "\\" in value
+    ):
+        return None
+    return value
+
+
 def init(app):
     @app.get("/login")
     def login_page():
+        next_url = safe_next_url(request.args.get("next", ""))
         if g.user:
-            return redirect("/")
+            return redirect(next_url or "/")
         sample_accounts = None
         if local_demo_logins_enabled():
-            sample_accounts = (
-                {"label": "Admin", "role": "admin"},
-                {"label": "Participant", "role": "participant"},
-            )
+            sample_accounts = []
+            for account in DEMO_ACCOUNTS:
+                row = g.db.execute(
+                    """SELECT password FROM users
+                    WHERE email=? AND role=? AND active=1""",
+                    (account["email"], account["role"]),
+                ).fetchone()
+                if row and check_password_hash(row["password"], SAMPLE_PASSWORD):
+                    sample_accounts.append(
+                        {**account, "password": SAMPLE_PASSWORD}
+                    )
         return page(
             "login",
             sample_accounts=sample_accounts,
+            next_url=next_url,
         )
-
-    @app.post("/login/demo")
-    def demo_login():
-        if not local_demo_logins_enabled():
-            abort(404)
-
-        demo_emails = {
-            "admin": "admin1@example.com",
-            "participant": "participant1@example.com",
-        }
-        email = demo_emails.get(request.form.get("role", ""))
-        if not email:
-            abort(404)
-
-        row = g.db.execute(
-            "SELECT id,password FROM users WHERE email=? AND role=? AND active=1",
-            (email, request.form["role"]),
-        ).fetchone()
-        if not row or not check_password_hash(row["password"], SAMPLE_PASSWORD):
-            flash("That local sample account is unavailable.")
-            return redirect("/login")
-
-        session["uid"] = row["id"]
-        return redirect("/")
 
     @app.post("/login")
     def login():
+        next_url = safe_next_url(request.form.get("next", ""))
         row = g.db.execute(
             "SELECT * FROM users WHERE email=? AND active=1",
             (request.form["email"].strip().lower(),),
@@ -74,15 +94,17 @@ def init(app):
             session["uid"] = row["id"]
         else:
             flash("Wrong email or password.")
-        return redirect("/" if session.get("uid") else "/login")
+        if session.get("uid"):
+            return redirect(next_url or "/")
+        return redirect(url_for("login_page", next=next_url) if next_url else "/login")
 
     @app.get("/register")
     def registration_disabled():
         if g.user:
             return redirect("/")
         flash(
-            "Participant accounts are created by seminar organizers. "
-            "If you're already registered, request a password setup link."
+            "Create a participant account when applying to an active seminar. "
+            "If you already have an account, sign in."
         )
         return redirect("/login")
 
@@ -96,7 +118,8 @@ def init(app):
         user = None
         if len(email) <= 254:
             user = g.db.execute(
-                "SELECT id,name,email FROM users WHERE email=? AND role='participant' AND active=1",
+                """SELECT id,name,email FROM users
+                WHERE email=? AND role IN ('participant','organization') AND active=1""",
                 (email,),
             ).fetchone()
         if user and allow_password_setup_email(g.db, user["id"]):
@@ -114,7 +137,7 @@ def init(app):
                 current_app.logger.warning(
                     "Password setup email %s: %s", status, reason
                 )
-        flash("If that email belongs to a participant, a password setup link will be sent.")
+        flash("If that email belongs to an active account, a password setup link will be sent.")
         return redirect("/password-setup")
 
     @app.get("/set-password")
@@ -132,16 +155,25 @@ def init(app):
         if not 8 <= len(password) <= 128:
             flash("Choose a password between 8 and 128 characters.")
             return redirect(url_for("set_password_page", token=token))
-        if not find_password_setup_user(g.db, token):
+        user_id = find_password_setup_user(g.db, token)
+        if not user_id:
             flash("That password setup link is invalid or has expired. Request a new one.")
             return redirect("/password-setup")
+        user = g.db.execute(
+            "SELECT role FROM users WHERE id=?", (user_id,)
+        ).fetchone()
         if not consume_password_setup_token(
             g.db, token, generate_password_hash(password)
         ):
             flash("That password setup link is invalid or has expired. Request a new one.")
             return redirect("/password-setup")
         flash("Your password is set. You can now log in.")
-        return redirect("/login")
+        next_url = (
+            "/organization/dashboard"
+            if user and user["role"] == "organization"
+            else None
+        )
+        return redirect(url_for("login_page", next=next_url) if next_url else "/login")
 
     @app.post("/logout")
     def logout():

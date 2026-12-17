@@ -12,6 +12,8 @@ Pipeline and delivery timestamps remain stored in UTC for consistent ordering, b
 
 Serve reads back the certificates stored for the current run and returns their public record fields. The REST API and application pages also serve persisted data. Email delivery runs after the pipeline and is not a pipeline stage.
 
+For organization-hosted seminars, a completed seminar can generate requests for approved participants marked present. An administrator creates the requested certificates through this pipeline without sending them; the organization reviews and approves each certificate, and an administrator then sends it by email. Requested certificates stay hidden from participant pages and public verification until email delivery succeeds.
+
 The admin System Pipeline page shows the latest run in stage order, including status, records in and out, errors, and elapsed time. Older runs appear in a scrollable history with a sticky table header.
 
 The pipeline uses `Participant` and `Certificate` domain objects between Clean, Process, and Store. Invalid input raises a pipeline exception and is logged before the exception is returned to the caller.

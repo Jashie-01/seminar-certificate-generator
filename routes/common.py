@@ -2,11 +2,15 @@
 
 from datetime import date, datetime, timedelta, timezone
 from functools import wraps
-from flask import abort, current_app, g, jsonify, render_template, request
+from flask import abort, current_app, g, jsonify, redirect, render_template, request, url_for
 
-CERTS = """SELECT c.code,u.name,u.id user_id,u.email,c.id cert_id,s.title,s.date,s.hours,s.template,
+CERTS = """SELECT c.code,u.name,u.id user_id,u.email,u.college AS organization,
+ c.id cert_id,s.title,s.date,s.hours,s.template,
+ s.organization_id AS host_organization_id,
+ o.name AS host_organization,
  s.signatory1_name,s.signatory1_title,s.signatory2_name,s.signatory2_title FROM certificates c
- JOIN users u ON u.id=c.user_id JOIN seminars s ON s.id=c.seminar_id"""
+ JOIN users u ON u.id=c.user_id JOIN seminars s ON s.id=c.seminar_id
+ LEFT JOIN organizations o ON o.id=s.organization_id"""
 
 PHILIPPINES_TIMEZONE = timezone(timedelta(hours=8), "PHT")
 
@@ -69,6 +73,25 @@ def admin_only(view):
     return wrapped
 
 
+def organization_only(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not g.user:
+            return redirect(url_for("login_page", next=request.path))
+        if g.user["role"] != "organization" or not g.user["organization_id"]:
+            abort(403)
+        organization = g.db.execute(
+            "SELECT id,status FROM organizations WHERE id=?",
+            (g.user["organization_id"],),
+        ).fetchone()
+        if not organization or organization["status"] != "verified":
+            abort(403)
+        g.organization = organization
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
 def q(sql, *args):
     return g.db.execute(sql, args).fetchall()
 
@@ -90,13 +113,21 @@ PAGES = {
     "certificates": "participant/certificates",
     "participant_verify": "participant/verify",
     "profile": "participant/profile",
-    "events": "events",
     "verify": "verify",
-    "participants": "admin/participants",
+    "organizations": "admin/organizations",
+    "organization_application": "organizations/apply",
+    "organization_directory": "organizations",
+    "organization_profile": "organizations/profile",
+    "organization_dashboard": "organization/dashboard",
+    "organization_applicant": "organization/applicant",
+    "organization_participants": "organization/participants",
+    "organization_generator": "organization/generator",
+    "organization_logs": "organization/logs",
+    "organization_seminar_form": "organization/seminar_form",
+    "organization_seminar": "organization/seminar",
+    "seminar_application": "seminar_application",
     "admin_profile": "admin/profile",
     "pipeline": "admin/pipeline",
-    "generator": "admin/generator",
-    "logs": "admin/logs",
     "architecture": "architecture",
     "compare": "compare",
 }

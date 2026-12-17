@@ -28,7 +28,8 @@
       || !(fileInfo instanceof HTMLElement) || !(livePreview instanceof HTMLElement)
       || !(stepOne instanceof HTMLElement) || !(stepTwo instanceof HTMLElement)
       || !(stepThree instanceof HTMLElement) || !(dropZone instanceof HTMLElement)
-      || signatoryInputs.some(input => !(input instanceof HTMLInputElement))) {
+      || signatoryInputs.some(input => !(input instanceof HTMLInputElement))
+      || !form.dataset.checkUrl || !form.dataset.previewUrl) {
     throw new Error("Batch generator markup is incomplete.");
   }
 
@@ -95,7 +96,7 @@
     updateReadiness();
 
     try {
-      const response = await fetch("/admin/check", {
+      const response = await fetch(form.dataset.checkUrl, {
         method: "POST",
         body: new FormData(form)
       });
@@ -190,7 +191,7 @@
         signatory2_name: signatoryInputs[2].value,
         signatory2_title: signatoryInputs[3].value
       });
-      window.open(`/admin/preview?${query}`, "_blank", "noopener");
+      window.open(`${form.dataset.previewUrl}?${query}`, "_blank", "noopener");
     }
   });
 

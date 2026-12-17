@@ -43,13 +43,18 @@
         <div class="architecture-components">
           <div class="architecture-component">
             <div class="architecture-component-heading"><h4>Administrator</h4><span class="component-status status-live">Live</span></div>
-            <p>Manages seminars, participants, certificate generation, delivery logs, and pipeline runs.</p>
+            <p>Reviews organization applications, manages organizations, and monitors pipeline runs.</p>
             <small><code>admin</code> role</small>
           </div>
           <div class="architecture-component">
             <div class="architecture-component-heading"><h4>Participant</h4><span class="component-status status-live">Live</span></div>
             <p>Signs in to view and download their seminar certificates.</p>
             <small><code>participant</code> role</small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Organization</h4><span class="component-status status-live">Live</span></div>
+            <p>Hosts seminars, records attendance, requests certificates for approved attendees marked present, and approves administrator-created certificates.</p>
+            <small><code>organization</code> role</small>
           </div>
           <div class="architecture-component">
             <div class="architecture-component-heading"><h4>Public visitor</h4><span class="component-status status-live">Live</span></div>
@@ -93,8 +98,13 @@
           </div>
           <div class="architecture-component">
             <div class="architecture-component-heading"><h4>Admin console</h4><span class="component-status status-live">Live</span></div>
-            <p>Events, participants, batch generator, delivery logs, and pipeline runs.</p>
+            <p>Organization management and pipeline runs.</p>
             <small><code>templates/admin/</code></small>
+          </div>
+          <div class="architecture-component">
+            <div class="architecture-component-heading"><h4>Organization console</h4><span class="component-status status-live">Live</span></div>
+            <p>Seminars, applicant details and certificates, certificate generation, and organization-scoped delivery logs.</p>
+            <small><code>templates/organization/</code></small>
           </div>
           <div class="architecture-component">
             <div class="architecture-component-heading"><h4>Participant pages</h4><span class="component-status status-live">Live</span></div>
@@ -152,12 +162,12 @@
         </div>
         <div class="architecture-components">
           <div class="architecture-component">
-            <div class="architecture-component-heading"><h4>Accounts and seminars</h4><span class="component-status status-live">Live</span></div>
-            <p><code>users</code> · <code>seminars</code></p>
+            <div class="architecture-component-heading"><h4>Accounts, organizations, and seminars</h4><span class="component-status status-live">Live</span></div>
+            <p><code>users</code> · <code>organizations</code> · <code>seminars</code> · <code>seminar_applications</code></p>
           </div>
           <div class="architecture-component">
             <div class="architecture-component-heading"><h4>Certificates and delivery</h4><span class="component-status status-live">Live</span></div>
-            <p><code>certificates</code> · <code>deliveries</code></p>
+            <p><code>certificates</code> · <code>deliveries</code> · archived <code>certificate_requests</code></p>
           </div>
           <div class="architecture-component">
             <div class="architecture-component-heading"><h4>Pipeline and password setup</h4><span class="component-status status-live">Live</span></div>
@@ -249,13 +259,25 @@
     </div>
     <div class="architecture-runtime-grid">
       <article class="architecture-runtime-card">
-        <h3>1. Admin imports a CSV and issues certificates</h3>
+        <h3>1. Organization batch generator issues certificates</h3>
         <ol class="runtime-flow">
-          <li>The admin signs in, chooses a seminar, and uploads a participant CSV in the batch generator.</li>
-          <li>The admin-only <code>POST /import</code> route runs Acquire, Validate, Clean, Process, Store, and Serve.</li>
+          <li>A verified organization signs in, chooses one of its completed seminars, and uploads a participant CSV in the Batch Generator.</li>
+          <li>The organization-only <code>POST /organization/generator/import</code> route runs Acquire, Validate, Clean, Process, Store, and Serve for a completed seminar owned by that organization.</li>
           <li>SQLite stores new participants and certificates; each pipeline stage writes a run record.</li>
-          <li>The route creates certificate PDFs and records delivery status. CSV email delivery uses sandbox mode by default; live sending uses the tested Brevo integration when selected.</li>
-          <li>The admin reviews results in the pipeline and delivery-log pages.</li>
+          <li>The route emails new certificates and records delivery status. Sandbox mode is enabled by default; live sending uses the tested Brevo integration when selected.</li>
+          <li>The organization reviews delivery status and retries failed emails from its own Delivery Logs page.</li>
+          <li>Organization representatives can apply for verification; an administrator must review and approve each application before its public badge appears.</li>
+        </ol>
+      </article>
+      <article class="architecture-runtime-card">
+        <h3>Organization hosts and completes a seminar</h3>
+        <ol class="runtime-flow">
+          <li>A verified organization representative receives an account setup link after administrator approval.</li>
+          <li>The organization creates a seminar, sets its date and time, and activates it to accept applications.</li>
+          <li>Participants apply with an existing account or create one during the application flow; the organization reviews each pending application.</li>
+          <li>After the scheduled duration, the organization marks the seminar complete and records attendance.</li>
+          <li>The organization uploads its participant CSV to the Batch Generator and emails certificates directly.</li>
+          <li>Participants and public verification can access organization-issued certificates only after delivery succeeds.</li>
         </ol>
       </article>
       <article class="architecture-runtime-card">
@@ -263,7 +285,7 @@
         <ol class="runtime-flow">
           <li>The participant opens the password setup link or signs in with their existing account at <code>/login</code>.</li>
           <li>Flask checks the account and opens the participant dashboard.</li>
-          <li>The dashboard queries certificates associated with that participant's user ID.</li>
+          <li>The dashboard queries certificates associated with that participant's user ID and excludes organization-requested certificates until email delivery succeeds.</li>
           <li>When the participant downloads a PDF, Flask checks certificate ownership and generates the PDF with a verification code and QR image when available.</li>
         </ol>
       </article>

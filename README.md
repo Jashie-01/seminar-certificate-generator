@@ -1,6 +1,6 @@
 # SertiPy
 
-Seminar certificate generation, participant management, public verification, and delivery tracking for the CS-20 case study.
+Seminar certificate generation, organization workflows, public verification, and delivery tracking for the CS-20 case study.
 
 **Live URL:** [https://seminar-certificate-generator.onrender.com/](https://seminar-certificate-generator.onrender.com/)
 
@@ -10,22 +10,38 @@ Organizers often create seminar certificates one at a time. This takes time and 
 
 Objectives:
 - Automate participant validation, certificate creation, public verification, and delivery logging.
-- Give administrators tools to manage seminars, participants, certificates, and pipeline runs.
+- Give administrators tools to manage organizations and pipeline runs.
 - Let participants set passwords, manage profiles, and download their certificates.
 - Keep seminars free; this system does not collect payments.
 
-Intended users are seminar administrators, imported or registered participants, and the public.
+Intended users are seminar administrators, verified organization representatives, seminar participants, and the public.
 
 ## Features and screenshots
 
-- Admin login, profile editing, seminar management, participant management, and edit/delete controls.
+- Admin login, profile, organization management, and pipeline monitoring. Verified organizations manage events, use the Batch Generator, and review their own delivery logs.
+- Public organization applications with manual admin approval, public verified profiles, and a verified-organization label on certificate verification pages.
+- Verified organization accounts can create seminars, review applications, record attendance, and issue certificates directly using the Batch Generator for completed seminars.
+- Organizations can also upload a participant CSV for one of their completed seminars, customize certificate wording and signatories, then generate and email certificates directly. The generator is unavailable to administrators and cannot access another organization's seminars.
+- Organization accounts have a Participants page with applicant names, email addresses, application statuses, certificates, unique-participant totals, and totals by seminar.
+- Each applicant has a detail page showing their application information and certificates successfully delivered from that organization.
+- Their Delivery Logs page shows only deliveries from seminars they own and lets them retry failed emails.
+- Participants without accounts can create one while applying to an active seminar; applications remain pending until the hosting organization reviews them.
 - CSV acquisition, validation, cleanup, certificate processing, SQLite storage, and a logged Serve stage.
 - PDF certificates with unique codes, QR verification, and self-hosted Inter fonts.
-- Brevo HTTP email delivery, delivery logs, and retry actions. Email is simulated when sandbox mode is enabled or live credentials are unavailable.
+- Brevo HTTP email delivery, organization-scoped delivery logs, and retry actions. Organization-generated certificates become visible to participants only after successful email delivery; email is simulated when sandbox mode is enabled.
 - Participant password setup, profiles, certificate previews, and PDF downloads.
 - Public certificate verification and a JSON API used by the verification page.
 - Responsive Architecture and Compare pages.
-- Twenty seeded accounts for each role and sample records in the main tables.
+- Twenty seeded admin accounts and twenty participant accounts, plus sample records in the main tables. Local debug builds include a Microsoft Azure (Demo) Organization login (`microsoft.azure@example.com`) and seminar; deployed organization accounts are created when an administrator approves an organization application.
+
+Seeded participant names are synthetic, use reserved `example.com` emails, and are not real registrants. Two additional seminar rows are clearly labeled inactive reference samples; they have no host organization, applicants, or certificates. Their public listings were checked on December 15, 2026:
+
+| Reference event | Date and location | Source |
+| --- | --- | --- |
+| Future of Supply Chain Management: AI, Profitability and Competitive Edge | January 23, 2027 · One Shangri-La Place, Mandaluyong | [Event listing](https://www.eventbrite.com/e/future-of-supply-chain-management-ai-profitability-and-competitive-edge-tickets-2006831977467) |
+| Beyond the Job Title: Building a Career Without Limits | February 20, 2027 · South Tower, One Ayala, Makati City | [Event listing](https://www.eventbrite.com/e/beyond-the-job-title-building-a-career-without-limits-tickets-2004953123765) |
+
+The source-backed reference rows are also recorded in [data/philippines_seminar_references.csv](./data/philippines_seminar_references.csv). They are not represented as SertiPy-hosted events and are not open for applications.
 
 The [Compare page](https://seminar-certificate-generator.onrender.com/compare) has five before-and-after screenshot pairs.
 
@@ -76,17 +92,17 @@ The in-app architecture page is available at `/architecture`; the standalone doc
 
 ```mermaid
 flowchart TD
-  Users[Admins, participants, public] -->|HTTPS pages and JSON| Render[Render: Flask and Gunicorn]
+  Users[Admins, organizations, participants, public] -->|HTTPS pages and JSON| Render[Render: Flask and Gunicorn]
   Render -->|HTML, CSS, JavaScript| UI[Templates and static assets]
   UI -->|HTTP requests| Routes[Flask routes and JSON API]
   Routes -->|Python calls| Services[Pipeline and service modules]
-  Services -->|SQL queries| SQLite[(SQLite users, seminars, certificates, deliveries, pipeline runs)]
+  Services -->|SQL queries| SQLite[(SQLite users, organizations, seminars, seminar applications, certificates, deliveries, pipeline runs; archived certificate requests)]
   Services -->|HTTPS| Brevo[Brevo email API]
   Services -->|HTTPS| GoQR[goQR image API]
   Routes -->|Public code lookup| Verify[Certificate verification]
 ```
 
-The system is organized into `routes/`, `pipeline/`, `models/`, `services/`, `templates/`, `static/`, `tests/`, `scripts/`, `data/`, and `docs/`. Render's free-tier filesystem is ephemeral, so the deployed SQLite database is for demonstration data, not durable participant records.
+The system is organized into `routes/`, `pipeline/`, `models/`, `services/`, `templates/`, `static/`, `tests/`, `scripts/`, `data/`, and `docs/`. Organizations apply at `/organizations/apply`; an administrator reviews each application and emails the approved contact a secure account setup link. Only administrator-approved organizations appear in the public directory and receive a badge on their public profile and hosted seminar certificate verification pages. A name alone never grants trusted status. Verified organization representatives use `/organization/dashboard` to create and activate seminars, review attendee applications, mark the seminar complete, and record attendance. They use `/organization/generator` to generate and deliver certificates, and `/organization/logs` to review and retry deliveries for seminars they own. People without an account create one from the seminar application form. Admins can add or rename organizations from `/admin/organizations`; renaming updates participant affiliations, while deleting an organization with seminars is blocked to preserve its records. Existing participant organization names are added as unverified records when the admin page is opened. Historical certificate-request rows remain in SQLite, but the request workflow and its pages have been retired. Render's free-tier filesystem is ephemeral, so the deployed SQLite database is for demonstration data, not durable participant records.
 
 ## Pipeline
 
@@ -168,7 +184,7 @@ python -m pipeline.run
 flask --app app run --port 8000 --debug
 ```
 
-The local demo accounts are `admin1@example.com` and `participant1@example.com`, both with test-only password `Test1234!`. Do not reuse these credentials on a public deployment. The app seeds sample data on startup when the database needs it.
+The local demo accounts are `admin1@example.com`, `participant1@example.com`, and `microsoft.azure@example.com`, all with test-only password `Test1234!`. These use reserved `example.com` addresses. Do not reuse these credentials on a public deployment. The app seeds sample data on startup when the database needs it.
 
 ## Environment variables
 

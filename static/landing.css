@@ -99,8 +99,116 @@
 
 .landing-page .verification-result {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .75rem;
+}
+
+.verified-organization-result {
+  flex-basis: 100%;
+  margin-left: 2.5rem;
+  font-weight: 600;
+}
+
+.verified-badge {
+  display: inline-block;
+  padding: .3rem .65rem;
+  border: 1px solid #86efac;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.organization-public-page {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.verified-organizations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+
+.verified-organization-card,
+.verified-organization-profile,
+.organization-application-card,
+.organization-seminar-card {
+  display: block;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid var(--landing-border);
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, .045);
+}
+
+.verified-organization-card h2,
+.verified-organization-profile h1 {
+  margin: .75rem 0 .35rem;
+  color: var(--landing-ink);
+  overflow-wrap: anywhere;
+}
+
+.verified-organization-card p,
+.verified-organization-profile p,
+.organization-empty,
+.organization-apply-link {
+  color: var(--landing-muted);
+}
+
+.verified-organization-card .btn {
+  display: inline-block;
+  margin-top: .5rem;
+  text-decoration: none;
+}
+
+.organization-apply-link {
+  margin-top: 1.25rem;
+}
+
+.organization-application-card {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.organization-application-form {
+  display: grid;
+  gap: .4rem;
+}
+
+.organization-application-form textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+
+.organization-application-form small {
+  color: var(--landing-muted);
+}
+
+.organization-application-form button {
+  justify-self: start;
+  margin-top: .75rem;
+}
+
+.organization-seminars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .75rem;
+  margin: 1rem 0;
+}
+
+.organization-seminar-card h3 {
+  margin: .25rem 0 .5rem;
+  color: var(--landing-ink);
+  overflow-wrap: anywhere;
+}
+
+.organization-seminar-card p {
+  margin: .25rem 0;
+  color: var(--landing-muted);
 }
 
 .landing-page .verification-result--success .verification-result-icon {

@@ -1,7 +1,9 @@
 
 {% set adm = g.user and g.user.role == 'admin' %}
+{% set org_user = g.user and g.user.role == 'organization' %}
 {% set participant_links = [
   ('/', 'Dashboard'),
+  ('/organizations', 'Organizations'),
   ('/certificates', 'My Certificates'),
   ('/verify', 'Verify Code'),
   ('/profile', 'Profile')
@@ -14,7 +16,7 @@
     <title>{% block title %}SertiPy{% endblock %}</title>
     <link rel="icon" type="image/png" href="/static/logo.png">
     <link rel="stylesheet" href="/static/style.css">
-    {% if not adm %}
+    {% if not adm and not org_user %}
     <link rel="stylesheet" href="/static/landing.css">
     {% endif %}
     {% block page_styles %}{% endblock %}
@@ -33,7 +35,7 @@
     {% endif %}
   </head>
 
-  <body id="page-top" class="{{ 'login-page-layout' if view == 'login' else 'project-page-layout' if view in ['architecture', 'compare'] else 'admin' if adm else 'landing-page' }}" data-view="{{ view }}">
+  <body id="page-top" class="{{ 'login-page-layout' if view == 'login' else 'project-page-layout' if view in ['architecture', 'compare'] else 'admin' if adm or org_user else 'landing-page' }}" data-view="{{ view }}">
     {% macro csrf() %}
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     {% endmacro %}
@@ -58,7 +60,7 @@
 
       {% if g.user %}
       <div class="user-actions">
-        {% if not adm %}
+        {% if not adm and not org_user %}
         <details class="participant-menu">
           <summary aria-label="Open participant navigation">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -74,7 +76,7 @@
           </nav>
         </details>
         {% endif %}
-        <span class="user-identity{% if not adm %} participant-identity{% endif %}">
+        <span class="user-identity{% if not adm and not org_user %} participant-identity{% endif %}">
           {{ g.user.name }} · {{ g.user.role|title }}
         </span>
         <form method="post" action="/logout">
@@ -88,6 +90,7 @@
         <a href="#how-it-works">How it works</a>
         <a href="#about">About</a>
         <a href="#contact">Contact</a>
+        <a href="/organizations">Verified organizations</a>
         <a href="/verify">Verify a certificate</a>
       </nav>
 
@@ -106,6 +109,7 @@
       {% else %}
       <nav id="landing-nav" class="landing-nav public-nav" aria-label="Main navigation">
         <a href="/">Home</a>
+        <a href="/organizations">Verified organizations</a>
         <a href="/verify">Verify a certificate</a>
       </nav>
 
@@ -123,14 +127,17 @@
 
     {% if g.user %}
     {% set links = [
-        ('/admin/events', 'Events'),
-        ('/admin/participants', 'Participants'),
-        ('/admin/generator', 'Batch Generator'),
-        ('/admin/logs', 'Delivery Logs'),
+        ('/admin/organizations', 'Organizations'),
         ('/verify', 'Verification Lookup'),
         ('/admin/pipeline', 'System Pipeline'),
         ('/admin/profile', 'Profile')
-        ] if adm else participant_links %}
+        ] if adm else [
+        ('/organization/dashboard', 'Events'),
+        ('/organization/participants', 'Participants'),
+        ('/organization/logs', 'Delivery Logs'),
+        ('/organization/generator', 'Batch Generator'),
+        ('/organization/seminars/new', 'Create seminar')
+        ] if org_user else participant_links %}
 
     {% if adm %}
     <nav class="admin-nav" aria-label="Admin navigation">
@@ -157,6 +164,15 @@
           {% endfor %}
         </div>
       </details>
+    </nav>
+
+    {% elif org_user %}
+    <nav class="participant-nav" aria-label="Organization navigation">
+      {% for url, label in links %}
+      <a href="{{ url }}" {% if url == request.path %}class="on"{% endif %}>
+        {{ label }}
+      </a>
+      {% endfor %}
     </nav>
 
     {% else %}

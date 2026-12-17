@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="box organization-seminar-management">
+  <div class="upload-heading organization-dashboard-heading">
+    <div>
+      <h1>{{ seminar.title }}</h1>
+      <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time }} PHT{% endif %} · {{ seminar.hours|int }} hours</p>
+    </div>
+    {% if not seminar.completed %}
+    <a class="btn" href="/organization/seminars/{{ seminar.id }}/edit">Edit seminar</a>
+    {% endif %}
+  </div>
+
+  <p class="organization-event-state">
+    Status:
+    <strong>{{ 'Completed' if seminar.completed else 'Active and accepting applications' if seminar.active else 'Inactive' }}</strong>
+  </p>
+
+  <div class="organization-seminar-actions">
+    {% if not seminar.completed %}
+    <form method="post" action="/organization/seminars/{{ seminar.id }}/complete"
+          onsubmit="return confirm('Mark this seminar complete? Applicants must be reviewed first.')">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <button type="submit">Mark seminar complete</button>
+    </form>
+    {% endif %}
+    <a class="btn csv-template-download" href="/organization/seminars/{{ seminar.id }}/completed.csv" download>
+      Download completed participants CSV
+    </a>
+  </div>
+  <h2 class="organization-applicants-heading">Applications</h2>
+  {% if applications %}
+  <form id="bulk-completed-form"
+        class="organization-bulk-actions"
+        method="post"
+        action="/organization/seminars/{{ seminar.id }}/applications/completed">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <label class="organization-select-all">
+      <input id="select-all-applications" type="checkbox">
+      Select all approved participants
+    </label>
+    <button type="submit">Mark selected Completed</button>
+  </form>
+  <div class="organization-applicant-list">
+    {% for application in applications %}
+    <article class="organization-applicant-card">
+      <div class="organization-applicant-main">
+        {% if application.status == 'approved' %}
+        <label class="organization-applicant-select">
+          <input type="checkbox"
+                 name="application_ids"
+                 value="{{ application.id }}"
+                 form="bulk-completed-form"
+                 class="application-select"
+                 aria-label="Select {{ application.name }}">
+        </label>
+        {% endif %}
+        <div class="organization-applicant-copy">
+          <h3>{{ application.name }}</h3>
+          <p><a href="mailto:{{ application.email }}">{{ application.email }}</a></p>
+          <span class="organization-status organization-status--{{ 'pending' if application.status == 'pending' else 'verified' if application.status == 'approved' else 'rejected' }}">
+            {{ application.status|title }}
+          </span>
+          {% if application.certificate_code %}
+          <p>Certificate issued: <a href="/verify?code={{ application.certificate_code }}">{{ application.certificate_code }}</a></p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="organization-applicant-actions">
+        <a class="btn" href="/organization/applications/{{ application.id }}">View applicant</a>
+        {% if application.status == 'pending' and not seminar.completed %}
+        <form method="post" action="/organization/seminars/{{ seminar.id }}/applications/{{ application.id }}/approve">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <button type="submit">Approve</button>
+        </form>
+        <form method="post" action="/organization/seminars/{{ seminar.id }}/applications/{{ application.id }}/reject">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <button class="ghost" type="submit">Reject</button>
+        </form>
+        {% elif application.status == 'approved' and not application.certificate_code %}
+        <form method="post" action="/organization/seminars/{{ seminar.id }}/applications/{{ application.id }}/attendance">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <input type="hidden" name="attended" value="{{ 'no' if application.attended else 'yes' }}">
+          <button type="submit">{{ 'Undo Completed' if application.attended else 'Completed' }}</button>
+        </form>
+        {% elif application.status == 'approved' %}
+        <span>{{ 'Completed' if application.attended else 'Not completed' }}</span>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p>No applications yet.</p>
+  {% endif %}
+
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/bulk-completion.js"></script>
+{% endblock %}

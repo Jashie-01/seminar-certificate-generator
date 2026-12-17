@@ -36,7 +36,6 @@
 .auth .sample-logins{margin-top:1.25rem}
 .sample-logins>p{margin:0 0 .6rem;color:#0f172a;font-size:.9rem;text-align:left}
 .sample-login-actions{display:flex;flex-wrap:wrap;gap:.5rem}
-.sample-login-form{margin:0}
 .sample-login-actions button{min-width:6.25rem;border-color:#2356ff;border-radius:.6rem;background:#fff;color:#2356ff}
 .sample-login-actions button:hover{background:#eef3ff}
 .sample-login-actions button:focus-visible{outline:3px solid rgba(35,86,255,.25);outline-offset:2px}

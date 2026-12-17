@@ -47,6 +47,7 @@
 
           <form class="auth-form" method="post" action="/login">
             {{ csrf() }}
+            {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
             <label for="email">Email</label>
             <input id="email" type="email" name="email" autocomplete="email" placeholder="you@example.com" required>
 
@@ -81,11 +82,10 @@
             <p id="sample-logins-heading"><strong>Sample accounts</strong></p>
             <div class="sample-login-actions">
               {% for account in sample_accounts %}
-              <form class="sample-login-form" method="post" action="/login/demo">
-                {{ csrf() }}
-                <input type="hidden" name="role" value="{{ account.role }}">
-                <button type="submit">{{ account.label }}</button>
-              </form>
+              <button type="button" data-sample-email="{{ account.email }}"
+                      data-sample-password="{{ account.password }}">
+                {{ account.label }}
+              </button>
               {% endfor %}
             </div>
           </section>
@@ -96,4 +96,5 @@
   </section>
 
   <script src="/static/js/password.js"></script>
+  <script src="/static/js/sample-login.js"></script>
 {% endblock %}

@@ -91,7 +91,18 @@ def init(app):
             FROM certificates c
             JOIN users u ON u.id=c.user_id AND u.active=1
             JOIN seminars s ON s.id=c.seminar_id
-            WHERE c.code=?""",
+            WHERE c.code=? AND NOT EXISTS (
+                SELECT 1 FROM certificate_requests cr
+                WHERE cr.certificate_id=c.id AND cr.status!='sent'
+            ) AND (
+                s.organization_id IS NULL OR EXISTS (
+                    SELECT 1 FROM deliveries d
+                    WHERE d.certificate_id=c.id AND d.status='Sent'
+                ) OR EXISTS (
+                    SELECT 1 FROM certificate_requests cr
+                    WHERE cr.certificate_id=c.id AND cr.status='sent'
+                )
+            )""",
             (str(code).strip().upper(),),
         ).fetchone()
         if not row:

@@ -18,6 +18,9 @@
       </button>
       <div class="certificate-details">
         <h3>{{ c.title }}</h3>
+        {% if c.host_organization %}
+        <small>{{ c.host_organization }}</small>
+        {% endif %}
         <small>Issued {{ c.date }} · {{ c.hours|int }} hours</small>
         <p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
         {% if c.signatory1_name %}

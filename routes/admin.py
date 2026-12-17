@@ -1,19 +1,15 @@
 """Admin routes."""
 
-import csv, io, os, re, sqlite3
+import csv, io, os, re, secrets, sqlite3
 from datetime import date
-from flask import Response, abort, flash, g, jsonify, redirect, request, url_for
+from flask import abort, current_app, flash, g, redirect, request, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from pipeline.run import run_pipeline
 from pipeline.stages import PipelineError
-from services.certificate import make_pdf, signatories_from_record
 from services.mailer import deliver, send_password_setup
 from services.password_setup import issue_password_setup_token
-from pipeline.stages import Acquire, Validate, Clean
 from routes.common import (
     absolute_url,
-    parse_seminar,
-    parse_signatories,
     admin_only,
     q,
     page,
@@ -61,6 +57,48 @@ def group_pipeline_runs(rows):
             }
         )
     return sorted(runs, key=lambda run: run["id"], reverse=True)
+
+
+def organization_login_email(con, organization_id, email, name):
+    existing = con.execute(
+        "SELECT id,role,organization_id FROM users WHERE lower(email)=lower(?)",
+        (email,),
+    ).fetchone()
+    if existing:
+        if (
+            existing["role"] == "organization"
+            and existing["organization_id"] == organization_id
+        ):
+            con.execute(
+                "UPDATE users SET name=? WHERE id=?", (name, existing["id"])
+            )
+            return existing["id"]
+        return None
+    user_id = con.execute(
+        """INSERT INTO users(name,email,password,role,organization_id)
+        VALUES(?,?,?,'organization',?)""",
+        (
+            name,
+            email,
+            generate_password_hash(secrets.token_urlsafe(32)),
+            organization_id,
+        ),
+    ).lastrowid
+    return user_id
+
+
+def send_organization_setup(user_id, email, name):
+    token = issue_password_setup_token(g.db, user_id)
+    try:
+        setup_url = absolute_url(url_for("set_password_page", token=token))
+    except RuntimeError as exc:
+        return "Failed", str(exc)
+    return send_password_setup(
+        email,
+        name,
+        setup_url,
+        sandbox=current_app.testing,
+    )
 
 
 def init(app):
@@ -117,197 +155,221 @@ def init(app):
         flash("Your password has been changed.")
         return redirect("/admin/profile")
 
+    @app.get("/admin/participants")
+    @admin_only
+    def removed_admin_participants():
+        return redirect("/admin/organizations")
+
     @app.route("/admin/<tab>")
     @admin_only
     def admin(tab):
-        if tab not in ("events", "participants", "generator", "logs", "pipeline"):
+        if tab not in ("organizations", "pipeline"):
             abort(404)
-        people = q("SELECT * FROM users WHERE role='participant' ORDER BY id DESC")
-        participant_stats = {
-            "total": len(people),
-            "organizations": len(
-                {
-                    (person["college"] or "").strip().casefold()
-                    for person in people
-                    if (person["college"] or "").strip()
-                }
-            ),
-        }
-        logs, failed = [], []
         runs = []
+        organizations = []
+        if tab == "organizations":
+            g.db.execute(
+                """INSERT OR IGNORE INTO organizations(name)
+                SELECT DISTINCT trim(college) FROM users
+                WHERE role='participant' AND trim(coalesce(college, '')) <> ''"""
+            )
+            g.db.commit()
+            organizations = q(
+                """SELECT o.*,COUNT(u.id) AS participant_count
+                FROM organizations o
+                LEFT JOIN users u ON u.role='participant'
+                    AND lower(trim(coalesce(u.college, ''))) = lower(o.name)
+                GROUP BY o.id ORDER BY lower(o.name),o.name"""
+            )
         if tab == "pipeline":
             runs = group_pipeline_runs(
                 q("SELECT * FROM pipeline_runs ORDER BY id ASC")
             )
-        if tab == "logs":
-            logs = q(
-                """SELECT d.*,c.code,c.seminar_id,u.name,u.email,s.title AS seminar_title
-                FROM deliveries d
-                JOIN certificates c ON c.id=d.certificate_id
-                JOIN users u ON u.id=c.user_id
-                LEFT JOIN seminars s ON s.id=c.seminar_id
-                ORDER BY d.sent_at DESC, d.id DESC LIMIT 100"""
-            )
-            failed = q(
-                """SELECT d.*,c.code,c.seminar_id,u.name,u.email,s.title AS seminar_title
-                FROM deliveries d
-                JOIN certificates c ON c.id=d.certificate_id
-                JOIN users u ON u.id=c.user_id
-                LEFT JOIN seminars s ON s.id=c.seminar_id
-                WHERE d.status='Failed'
-                ORDER BY d.sent_at DESC, d.id DESC"""
-            )
         return page(
             tab,
-            logs=logs,
-            failed=failed,
             seminars=q("SELECT * FROM seminars ORDER BY id DESC"),
-            people=people,
-            participant_stats=participant_stats,
+            organizations=organizations,
             latest_run=runs[0] if runs else None,
             older_runs=runs[1:],
         )
 
-    @app.post("/admin/check")
+    @app.post("/admin/organizations/add")
     @admin_only
-    def check():
-        try:
-            stage = Validate()
-            rows = Clean().run(
-                stage.run(
-                    Acquire().run(request.files["file"].read().decode("utf-8-sig"))
-                )
-            )
-        except (PipelineError, UnicodeDecodeError) as exc:
-            return jsonify(error=str(exc)), 400
-        return jsonify(total=len(rows), invalid=len(stage.errors))
-
-    @app.route("/admin/preview")
-    @admin_only
-    def preview():
-        rows = q("SELECT * FROM seminars WHERE id=?", request.args.get("seminar_id"))
-        if not rows:
-            abort(404)
-        s = rows[0]
-        template = request.args.get("template", s["template"])[:300]
-        signatories = signatories_from_record(s)
-        if any(
-            key in request.args
-            for key in (
-                "signatory1_name",
-                "signatory1_title",
-                "signatory2_name",
-                "signatory2_title",
-            )
+    def add_organization():
+        name = request.form.get("name", "").strip()
+        contact_name = request.form.get("contact_name", "").strip()
+        contact_email = request.form.get("contact_email", "").strip().lower()
+        if (
+            not name
+            or len(name) > 160
+            or not contact_name
+            or len(contact_name) > 120
+            or len(contact_email) > 254
+            or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact_email)
         ):
-            try:
-                _, signatories = parse_signatories(request.args)
-            except ValueError as exc:
-                return str(exc), 400
-        return Response(
-            make_pdf(
-                "Juan dela Cruz",
-                s["title"],
-                s["date"],
-                "CERT-2026-SAMPLE",
-                url_for("verify", _external=True),
-                template,
-                signatories=signatories,
-            ),
-            mimetype="application/pdf",
-        )
-
-    @app.post("/resend")
-    @admin_only
-    def resend():
-        one = request.form.get("id")
-        if one:
-            rows = q(
-                "SELECT * FROM deliveries WHERE id=? AND status=?",
-                one,
-                "Failed",
+            flash("Enter a valid organization name and account contact.")
+            return redirect("/admin/organizations")
+        try:
+            g.db.execute(
+                """INSERT INTO organizations(
+                    name,status,contact_name,contact_email
+                ) VALUES(?,'verified',?,?)""",
+                (name, contact_name, contact_email),
             )
-            if not rows:
-                flash("Only failed delivery records can be retried.")
-                return redirect("/admin/logs")
-        else:
-            rows = q("SELECT * FROM deliveries WHERE status=?", "Failed")
-        email = request.form.get("email", "").strip().lower()
-        for row in rows:
-            if one and email:
+            organization_id = g.db.execute(
+                "SELECT id FROM organizations WHERE name=? COLLATE NOCASE",
+                (name,),
+            ).fetchone()["id"]
+            user_id = organization_login_email(
+                g.db, organization_id, contact_email, name
+            )
+            if not user_id:
+                g.db.rollback()
+                flash("That email already belongs to another SertiPy account.")
+                return redirect("/admin/organizations")
+            g.db.commit()
+        except sqlite3.IntegrityError:
+            g.db.rollback()
+            flash("An organization with that name already exists.")
+            return redirect("/admin/organizations")
+        setup_status, setup_reason = send_organization_setup(
+            user_id, contact_email, contact_name
+        )
+        flash(f"Organization added and verified. Account setup email: {setup_status}.")
+        if setup_status == "Failed":
+            flash(setup_reason)
+        return redirect("/admin/organizations")
+
+    @app.post("/admin/organizations/<int:organization_id>/<action>")
+    @admin_only
+    def change_organization(organization_id, action):
+        organization = g.db.execute(
+            "SELECT * FROM organizations WHERE id=?", (organization_id,)
+        ).fetchone()
+        if not organization:
+            abort(404)
+        if action in ("approve", "reject", "unverify"):
+            transitions = {
+                "approve": ("verified", ("pending", "unverified", "rejected")),
+                "reject": ("rejected", ("pending",)),
+                "unverify": ("unverified", ("verified",)),
+            }
+            next_status, allowed_statuses = transitions[action]
+            if organization["status"] not in allowed_statuses:
+                flash("This organization is not in a state that can be changed this way.")
+                return redirect("/admin/organizations")
+            user_id = None
+            if action == "approve":
+                contact_email = organization["contact_email"].strip().lower()
+                if (
+                    not organization["contact_name"].strip()
+                    or not re.fullmatch(
+                        r"[^@\s]+@[^@\s]+\.[^@\s]+", contact_email
+                    )
+                ):
+                    flash("Add a valid organization contact name and email before approval.")
+                    return redirect("/admin/organizations")
                 try:
-                    g.db.execute(
-                        "UPDATE users SET email=? WHERE id=(SELECT user_id FROM certificates WHERE id=?)",
-                        (email, row["certificate_id"]),
+                    user_id = organization_login_email(
+                        g.db,
+                        organization_id,
+                        contact_email,
+                        organization["name"],
                     )
                 except sqlite3.IntegrityError:
-                    flash("That email belongs to another account.")
-                    break
-            deliver(
-                g.db,
-                row["certificate_id"],
-                not os.getenv("BREVO_API_KEY"),
-                request.host_url,
-            )
-        flash(f"Retried {len(rows)} delivery record(s). Check the status below.")
-        return redirect("/admin/logs")
-
-    @app.post("/seminars")
-    @admin_only
-    def add_seminar():
-        try:
+                    g.db.rollback()
+                    flash("Could not create the organization account for that contact.")
+                    return redirect("/admin/organizations")
+                if not user_id:
+                    flash("That contact email already belongs to another SertiPy account.")
+                    return redirect("/admin/organizations")
             g.db.execute(
-                "INSERT INTO seminars(title,date,hours) VALUES(?,?,?)",
-                parse_seminar(request.form),
+                "UPDATE organizations SET status=? WHERE id=?",
+                (next_status, organization_id),
             )
             g.db.commit()
-            flash("Event saved.")
-        except ValueError as exc:
-            flash(str(exc))
-        return redirect("/admin/events")
-
-    def import_response(success=False):
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            return jsonify(redirect="/admin/generator", success=success)
-        return redirect("/admin/generator")
-
-    @app.post("/import")
-    @admin_only
-    def import_csv():
-        sid, file = request.form.get("seminar_id"), request.files.get("file")
-        if not file or not q("SELECT 1 FROM seminars WHERE id=?", sid):
-            flash("Choose an event and a CSV file.")
-            return import_response()
-        try:
-            signatory_fields, _ = parse_signatories(request.form)
-        except ValueError as exc:
-            flash(str(exc))
-            return import_response()
-        template = request.form.get("template", "").strip()
-        if template:
+            if action == "approve":
+                setup_status, setup_reason = send_organization_setup(
+                    user_id,
+                    organization["contact_email"],
+                    organization["contact_name"],
+                )
+                flash(
+                    f"Organization approved and verified. Account setup email: {setup_status}."
+                )
+                if setup_status == "Failed":
+                    flash(setup_reason)
+            elif action == "reject":
+                flash("Organization application rejected.")
+            else:
+                flash("Organization verification removed.")
+            return redirect("/admin/organizations")
+        if action == "delete":
+            if g.db.execute(
+                "SELECT 1 FROM seminars WHERE organization_id=? LIMIT 1",
+                (organization_id,),
+            ).fetchone():
+                flash("An organization with seminars cannot be deleted. Remove verification instead.")
+                return redirect("/admin/organizations")
             g.db.execute(
-                "UPDATE seminars SET template=? WHERE id=?", (template[:300], sid)
+                """UPDATE users SET college=''
+                WHERE role='participant' AND lower(trim(coalesce(college, ''))) = lower(?)""",
+                (organization["name"],),
             )
-        g.db.execute(
-            """UPDATE seminars SET signatory1_name=?,signatory1_title=?,
-            signatory2_name=?,signatory2_title=? WHERE id=?""",
-            (*signatory_fields, sid),
-        )
-        success = False
+            g.db.execute("DELETE FROM organizations WHERE id=?", (organization_id,))
+            g.db.commit()
+            flash("Organization deleted and participant affiliations cleared.")
+            return redirect("/admin/organizations")
+        if action != "edit":
+            abort(404)
+        name = request.form.get("name", "").strip()
+        contact_name = request.form.get(
+            "contact_name", organization["contact_name"]
+        ).strip()
+        contact_email = request.form.get(
+            "contact_email", organization["contact_email"]
+        ).strip().lower()
+        if not name or len(name) > 160:
+            flash("Enter an organization name of 1 to 160 characters.")
+            return redirect("/admin/organizations")
+        if (
+            len(contact_name) > 120
+            or len(contact_email) > 254
+            or bool(contact_name) != bool(contact_email)
+            or (contact_email and not re.fullmatch(
+                r"[^@\s]+@[^@\s]+\.[^@\s]+", contact_email
+            ))
+        ):
+            flash("Enter a valid organization contact name and email.")
+            return redirect("/admin/organizations")
         try:
-            log = run_pipeline(g.db, file.read().decode("utf-8-sig"), int(sid))
-            new = q(
-                """SELECT id FROM certificates WHERE seminar_id=? AND id NOT IN
-                       (SELECT certificate_id FROM deliveries)""",
-                sid,
+            g.db.execute(
+                """UPDATE organizations SET name=?,contact_name=?,contact_email=?
+                WHERE id=?""",
+                (name, contact_name, contact_email, organization_id),
             )
-            for cert in new:
-                deliver(g.db, cert["id"], "sandbox" in request.form, request.host_url)
-            flash(f"{log[-1][2]} certificates created. " + "; ".join(log[1][3]))
-            success = True
-        except (PipelineError, UnicodeDecodeError) as exc:
-            flash(f"Import failed: {exc}")
-        return import_response(success)
+            g.db.execute(
+                """UPDATE users SET college=?
+                WHERE role='participant' AND lower(trim(coalesce(college, ''))) = lower(?)""",
+                (name, organization["name"]),
+            )
+            g.db.execute(
+                "UPDATE users SET name=? WHERE organization_id=? AND role='organization'",
+                (name, organization_id),
+            )
+            if contact_email:
+                g.db.execute(
+                    """UPDATE users SET email=?
+                    WHERE organization_id=? AND role='organization'""",
+                    (contact_email, organization_id),
+                )
+            g.db.commit()
+        except sqlite3.IntegrityError:
+            g.db.rollback()
+            flash("An organization with that name already exists.")
+            return redirect("/admin/organizations")
+        flash("Organization updated.")
+        return redirect("/admin/organizations")
 
     @app.post("/participants/add")
     @admin_only
@@ -323,13 +385,13 @@ def init(app):
             or len(college) > 120
         ):
             flash("Name, email, or organization is too long.")
-            return redirect("/admin/participants")
+            return redirect("/admin/organizations")
         if not seminar_id or not q("SELECT id FROM seminars WHERE id=?", seminar_id):
             flash("Choose a seminar before adding a participant.")
-            return redirect("/admin/participants")
+            return redirect("/admin/organizations")
         if email and q("SELECT id FROM users WHERE email=?", email):
             flash("That email already has an account.")
-            return redirect("/admin/participants")
+            return redirect("/admin/organizations")
 
         csv_file = io.StringIO(newline="")
         writer = csv.writer(csv_file)
@@ -339,12 +401,12 @@ def init(app):
             log = run_pipeline(g.db, csv_file.getvalue(), int(seminar_id))
         except PipelineError as exc:
             flash(f"Participant could not be added: {exc}")
-            return redirect("/admin/participants")
+            return redirect("/admin/organizations")
 
         if log[-1][2] != 1:
             errors = "; ".join(log[1][3])
             flash(f"Participant could not be added: {errors or 'Check the submitted details.'}")
-            return redirect("/admin/participants")
+            return redirect("/admin/organizations")
 
         certificate = g.db.execute(
             """SELECT c.id,u.id user_id,u.name,u.email FROM certificates c
@@ -353,7 +415,7 @@ def init(app):
         ).fetchone()
         if not certificate:
             flash("Participant data was processed, but no certificate was found. Check pipeline runs.")
-            return redirect("/admin/participants")
+            return redirect("/admin/organizations")
 
         token = issue_password_setup_token(g.db, certificate["user_id"])
         g.db.commit()
@@ -376,25 +438,7 @@ def init(app):
         if setup_status == "Failed":
             message += f" {setup_reason}"
         flash(message)
-        return redirect("/admin/participants")
-
-    @app.post("/seminars/<int:sid>/<action>")
-    @admin_only
-    def change_seminar(sid, action):
-        if action == "delete":
-            g.db.execute("DELETE FROM seminars WHERE id=?", (sid,))
-            flash("Event deleted.")
-        else:
-            try:
-                g.db.execute(
-                    "UPDATE seminars SET title=?,date=?,hours=? WHERE id=?",
-                    (*parse_seminar(request.form), sid),
-                )
-                flash("Event updated.")
-            except ValueError as exc:
-                flash(str(exc))
-        g.db.commit()
-        return redirect("/admin/events")
+        return redirect("/admin/organizations")
 
     @app.post("/participants/<int:uid>/<action>")
     @admin_only
@@ -421,4 +465,4 @@ def init(app):
             except sqlite3.IntegrityError:
                 flash("That email belongs to another account.")
         g.db.commit()
-        return redirect("/admin/participants")
+        return redirect("/admin/organizations")

@@ -7,6 +7,11 @@
   </span>
   <span class="visually-hidden">Certificate verified.</span>
   <span>{{ cert.name }} attended {{ cert.title }} on {{ cert.date }}.</span>
+  {% if verified_organization %}
+  <span class="verified-organization-result">{{ 'Verified seminar host' if verified_organization_is_host else 'Participant organization verified' }}:
+    <a href="/organizations/{{ verified_organization.id }}">{{ verified_organization.name }}</a>
+  </span>
+  {% endif %}
 </p>
 {% elif code %}
 <p class="box verification-result verification-result--invalid" role="alert" data-verification-result>

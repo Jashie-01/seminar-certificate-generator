@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="box organization-participants-page">
+  <div class="organization-dashboard-heading">
+    <div>
+      <h1>Participants and applications</h1>
+      <p>See who applied to your seminars and review each seminar's applicant total.</p>
+    </div>
+  </div>
+
+  <div class="organization-participant-summary" aria-label="Applicant totals">
+    <div class="organization-participant-summary-card">
+      <span>Total applications</span>
+      <strong>{{ totals.applications }}</strong>
+    </div>
+    <div class="organization-participant-summary-card">
+      <span>Unique participants</span>
+      <strong>{{ totals.participants }}</strong>
+    </div>
+    <div class="organization-participant-summary-card">
+      <span>Pending review</span>
+      <strong>{{ totals.pending }}</strong>
+    </div>
+  </div>
+
+  <section aria-labelledby="seminar-applicant-totals-heading">
+    <h2 id="seminar-applicant-totals-heading">Applicants by seminar</h2>
+    {% if seminars %}
+    <div class="organization-management-list">
+      {% for seminar in seminars %}
+      <article class="organization-management-card">
+        <div>
+          <h2>{{ seminar.title }}</h2>
+          <p>{{ seminar.date }}</p>
+          <p>{{ seminar.application_count }} applicant{{ '' if seminar.application_count == 1 else 's' }}</p>
+        </div>
+        <a class="btn" href="/organization/seminars/{{ seminar.id }}">View applicants</a>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>You have not created any seminars yet.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="applicant-list-heading">
+    <h2 id="applicant-list-heading">Applicant list</h2>
+    {% if applications %}
+    <div class="organization-applicant-list">
+      {% for application in applications %}
+      <article class="organization-applicant-card">
+        <div>
+          <p class="organization-applicant-seminar">{{ application.seminar_title }}</p>
+          <h3>{{ application.name }}</h3>
+          <p><a href="mailto:{{ application.email }}">{{ application.email }}</a></p>
+          <p>Applied {{ application.applied_at|philippines_time }}</p>
+          {% if application.certificate_code %}
+          <p>Certificate issued: <a href="/verify?code={{ application.certificate_code }}">{{ application.certificate_code }}</a></p>
+          {% elif application.completed and application.status == 'approved' and not application.attended %}
+          <p>Not eligible for a certificate until attendance is recorded.</p>
+          {% endif %}
+        </div>
+        <div class="organization-applicant-summary">
+          <span class="organization-status organization-status--{{ 'pending' if application.status == 'pending' else 'verified' if application.status == 'approved' else 'rejected' }}">
+            {{ application.status|title }}
+          </span>
+          <span>{{ 'Seminar completed' if application.attended else 'Completion not recorded' if application.completed else 'Awaiting seminar' }}</span>
+          {% if application.status == 'approved' %}
+          <form method="post" action="/organization/seminars/{{ application.seminar_id }}/applications/{{ application.id }}/attendance">
+            <input type="hidden" name="csrf" value="{{ session.csrf }}">
+            <input type="hidden" name="attended" value="{{ 'no' if application.attended else 'yes' }}">
+            <button type="submit">{{ 'Undo Completed' if application.attended else 'Completed' }}</button>
+          </form>
+          {% endif %}
+          <a class="btn" href="/organization/applications/{{ application.id }}">View applicant</a>
+          <a class="btn" href="/organization/seminars/{{ application.seminar_id }}">View seminar</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>No participants have applied to your seminars yet.</p>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

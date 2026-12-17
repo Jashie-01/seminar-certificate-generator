@@ -22,6 +22,9 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .generator-step-heading p{margin:.25rem 0 0;color:#475569}
 .generator-step-number{display:grid;place-items:center;flex:0 0 2rem;width:2rem;height:2rem;border-radius:50%;background:var(--gold);color:#1f2937;font-weight:700}
 .generator-step-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.75rem}
+.csv-template-download{background:var(--gold);border-color:var(--gold);color:#1f2937}
+.csv-template-download:hover{background:#E8B43F;border-color:#E8B43F;color:#1f2937}
+.csv-template-download.is-disabled{pointer-events:none;opacity:.55}
 .generator-step-state{display:inline-block;padding:.25rem .65rem;border-radius:999px;background:#f1f5f9;color:#475569;font-size:.85rem;font-weight:600;white-space:nowrap}
 .generator-step-state[data-state=ready]{background:#dcfce7;color:#166534}
 .generator-step-state[data-state=warning]{background:#fff7ed;color:#9a3412}
@@ -45,6 +48,20 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 @media(max-width:640px){.generator-step-header{flex-direction:column}.generator-step-tools{justify-content:flex-start}.generator-signatory-grid{grid-template-columns:1fr}.generator-actions{flex-direction:column;align-items:stretch}.generator-actions a{text-align:center}.generator-actions button{width:100%}}
 .participants-heading .btn{white-space:nowrap}
 .participants-heading-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem}
+.certificate-request-queue{margin:0 0 1.25rem}
+.certificate-request-queue>h2{margin-bottom:.75rem}
+.certificate-request-list{display:grid;gap:.75rem}
+.certificate-request-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border:1px solid var(--line);border-radius:8px;background:#fff}
+.certificate-request-card h3{margin:.5rem 0 .25rem;overflow-wrap:anywhere}
+.certificate-request-card p{margin:.25rem 0;color:#475569;overflow-wrap:anywhere}
+.certificate-request-status{display:inline-block;padding:.2rem .55rem;border-radius:999px;background:#e2e8f0;color:#334155;font-size:.78rem;font-weight:700}
+.certificate-request-status--requested{background:#fef3c7;color:#92400e}
+.certificate-request-status--awaiting_organization{background:#dbeafe;color:#1e40af}
+.certificate-request-status--approved{background:#dcfce7;color:#166534}
+.certificate-request-status--sent{background:#dcfce7;color:#166534}
+.certificate-request-actions{display:grid;justify-items:end;gap:.5rem;min-width:14rem}
+.certificate-request-actions form{margin:0}
+.certificate-request-actions button{white-space:nowrap}
 .participant-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:.75rem 0 1rem}
 .participant-summary-card{display:flex;flex-direction:column;gap:.2rem;padding:.9rem 1rem;border:1px solid var(--line);border-radius:8px;background:#f9fafb;color:#475569}
 .participant-summary-card strong{color:var(--ink);font-size:1.5rem;line-height:1.2}
@@ -55,11 +72,10 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .participants-scroll{overflow-x:auto}
 .participants-scrollable{max-height:70vh;max-height:min(36rem,70vh);overflow:auto;overscroll-behavior:contain}
 .participants-scrollable:focus-visible{outline:3px solid rgba(35,86,255,.35);outline-offset:2px}
-.participants-scroll table{border-collapse:separate;border-spacing:0;min-width:56rem;table-layout:fixed}
-.participants-scroll th:nth-child(1),.participants-scroll tr[data-participant-row] td:nth-child(1){width:22%}
-.participants-scroll th:nth-child(2),.participants-scroll tr[data-participant-row] td:nth-child(2){width:28%}
-.participants-scroll th:nth-child(3),.participants-scroll tr[data-participant-row] td:nth-child(3){width:28%}
-.participants-scroll th:nth-child(4),.participants-scroll tr[data-participant-row] td:nth-child(4){width:22%}
+.participants-scroll table{border-collapse:separate;border-spacing:0;min-width:48rem;table-layout:fixed}
+.participants-scroll th:nth-child(1),.participants-scroll tr[data-participant-row] td:nth-child(1){width:30%}
+.participants-scroll th:nth-child(2),.participants-scroll tr[data-participant-row] td:nth-child(2){width:44%}
+.participants-scroll th:nth-child(3),.participants-scroll tr[data-participant-row] td:nth-child(3){width:26%}
 .participants-scroll tr[data-participant-row] td:not(.participant-actions){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .participants-scrollable thead th{position:sticky;top:0;z-index:1;background:#fff}
 .participant-actions{min-width:12rem}
@@ -67,7 +83,88 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .sandbox-option{display:flex;align-items:center;gap:.5rem;margin:.75rem 0}
 .sandbox-option input{width:auto;margin:0}
 @media(max-width:700px){.participant-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){.participants-search-controls,.participant-summary{grid-template-columns:1fr}.participants-search-controls{gap:.5rem}}
+@media(max-width:520px){.participants-search-controls,.participant-summary{grid-template-columns:1fr}.participants-search-controls{gap:.5rem}.certificate-request-card{align-items:flex-start;flex-direction:column}.certificate-request-actions,.certificate-request-actions form,.certificate-request-actions button{width:100%}.certificate-request-actions{justify-items:stretch;min-width:0}}
+.organizations-heading{align-items:flex-start}
+.organizations-heading h1{margin:0;font-size:1.35rem}
+.organizations-heading p,.organizations-empty{margin:.25rem 0 0;color:#475569}
+.organization-add-form{max-width:42rem;margin:1.25rem 0}
+.organization-add-controls{display:flex;align-items:end;gap:.6rem;margin-top:.4rem}
+.organization-add-controls input{min-width:0;flex:1;margin:0}
+.organization-add-controls button{flex:0 0 auto}
+.organizations-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.75rem}
+.organization-card{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border:1px solid var(--line);border-radius:8px;background:#fff}
+.organization-card h2{overflow-wrap:anywhere;margin:0}
+.organization-card p{margin:.25rem 0 0;color:#475569}
+.organization-status{display:inline-block;margin:.35rem 0 0;padding:.2rem .55rem;border-radius:999px;font-size:.78rem;font-weight:700}
+.organization-status--verified{background:#dcfce7;color:#166534}
+.organization-status--pending{background:#fef3c7;color:#92400e}
+.organization-status--rejected{background:#fee2e2;color:#991b1b}
+.organization-status--unverified{background:#e2e8f0;color:#334155}
+.organization-application-details{margin:.75rem 0 0;font-size:.85rem}
+.organization-application-details div+div{margin-top:.4rem}
+.organization-application-details dt{font-weight:700}
+.organization-application-details dd{margin:0;overflow-wrap:anywhere}
+.organization-actions{display:flex;flex:0 0 auto;align-items:center;gap:.5rem}
+.organization-actions form{margin:0}
+.organizations-empty{padding:1rem 0}
+@media(max-width:520px){.organization-add-controls{align-items:stretch;flex-direction:column}.organization-add-controls button{width:100%}.organization-card{align-items:flex-start;flex-direction:column}.organization-actions{width:100%}.organization-actions button{min-width:5rem}}
+.organization-dashboard-heading{align-items:flex-start}
+.organization-dashboard-heading h1,.organization-seminar-form-page h1,.organization-seminar-management h1{margin:0;font-size:1.35rem}
+.organization-dashboard-heading p{margin:.25rem 0;color:#475569}
+.organization-management-list,.organization-applicant-list{display:grid;gap:.75rem;margin-top:1rem}
+.organization-participant-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:1rem 0 1.5rem}
+.organization-participant-summary-card{display:flex;flex-direction:column;gap:.2rem;padding:.9rem 1rem;border:1px solid var(--line);border-radius:8px;background:#f9fafb;color:#475569}
+.organization-participant-summary-card strong{color:var(--ink);font-size:1.5rem;line-height:1.2}
+.organization-participants-page>section+section{margin-top:1.5rem}
+.organization-applicant-seminar{margin:0 0 .25rem;color:#475569;font-size:.85rem;font-weight:600}
+.organization-applicant-summary{display:flex;flex-direction:column;align-items:flex-start;gap:.35rem}
+.organization-certificate-request{margin-top:1.5rem;padding:1rem;border:1px solid var(--line);border-radius:8px;background:#fff}
+.organization-certificate-select-list{display:grid;gap:.5rem;margin:1rem 0}
+.organization-certificate-select-list label{display:flex;align-items:center;gap:.65rem;min-width:0;padding:.65rem .75rem;border:1px solid var(--line);border-radius:8px}
+.organization-certificate-select-list span{overflow-wrap:anywhere}
+.organization-certificate-select-list input{flex:0 0 auto;width:auto;margin:0}
+.organization-management-card,.organization-applicant-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border:1px solid var(--line);border-radius:8px;background:#fff}
+.organization-management-card h2,.organization-applicant-card h3{margin:0;overflow-wrap:anywhere}
+.organization-management-card p,.organization-applicant-card p{margin:.25rem 0;color:#475569}
+.organization-event-form{max-width:52rem}
+.organization-event-datetime{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.organization-event-datetime>div{min-width:0}
+.organization-event-datetime input{width:100%;min-width:0}
+.organization-active-toggle{display:flex;align-items:center;gap:.5rem;margin-top:1rem;font-weight:600}
+.organization-active-toggle input{width:auto;margin:0}
+.organization-form-help{color:#475569}
+.organization-form-actions,.organization-applicant-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:1rem}
+.organization-form-actions .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.organization-applicants-heading{margin-top:1.5rem}
+.organization-seminar-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:.75rem 0}
+.organization-seminar-actions form{margin:0}
+.organization-bulk-actions{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:.75rem 0 1rem;padding:.75rem;border:1px solid var(--line);border-radius:8px;background:#fff}
+.organization-select-all,.organization-applicant-select{display:flex;align-items:center;gap:.45rem;font-weight:600}
+.organization-select-all input,.organization-applicant-select input{width:auto;margin:0}
+.organization-applicant-select{align-self:flex-start;margin-top:.25rem}
+.organization-applicant-card{align-items:flex-start}
+.organization-applicant-main{display:flex;align-items:flex-start;gap:.75rem;min-width:0}
+.organization-applicant-copy{min-width:0}
+.organization-applicant-copy h3{margin-top:0}
+.organization-applicant-actions form{margin:0}
+.organization-applicant-detail-section,.organization-earned-certificates{margin-top:1.5rem}
+.organization-applicant-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:1rem 0 0}
+.organization-applicant-details>div{min-width:0;padding:.85rem 1rem;border:1px solid var(--line);border-radius:8px;background:#fff}
+.organization-applicant-details dt{font-weight:700}
+.organization-applicant-details dd{margin:.25rem 0 0;overflow-wrap:anywhere}
+.organization-applicant-details a{overflow-wrap:anywhere}
+.organization-earned-certificate h3{margin:0;overflow-wrap:anywhere}
+.public-seminar-application{max-width:48rem;margin:0 auto}
+.public-seminar-application h1{overflow-wrap:anywhere}
+.seminar-signup-form{max-width:32rem}
+.seminar-signup-form button{margin-top:1rem}
+.application-status-message{padding:.75rem 1rem;border:1px solid #bfdbfe;border-radius:8px;background:#eff6ff;color:#1e3a8a}
+@media(max-width:700px){.organization-event-datetime{grid-template-columns:1fr}}
+@media(max-width:700px){.organization-participant-summary{grid-template-columns:1fr}}
+@media(max-width:700px){.organization-bulk-actions{align-items:stretch;flex-direction:column}.organization-bulk-actions button{width:100%}.organization-applicant-card{flex-wrap:wrap}}
+@media(max-width:520px){.organization-seminar-actions{align-items:stretch;flex-direction:column}.organization-seminar-actions>*{width:100%;text-align:center}}
+@media(max-width:520px){.organization-applicant-actions>.btn{width:100%;text-align:center}.organization-applicant-details{grid-template-columns:1fr}}
+@media(max-width:520px){.organization-dashboard-heading,.organization-management-card,.organization-applicant-card{align-items:flex-start;flex-direction:column}.organization-dashboard-heading>.btn{width:100%;text-align:center}.organization-applicant-actions{width:100%}.organization-applicant-actions form,.organization-applicant-actions button{width:100%}.organization-applicant-summary{width:100%}.organization-applicant-summary>.btn{width:100%;text-align:center}.organization-form-actions{align-items:stretch;flex-direction:column}.organization-form-actions>*{width:100%}.organization-seminar-form-page button,.organization-certificate-request button{width:100%}}
 .admin-profile{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .admin-profile .box{min-width:0}
 .admin-profile-heading{margin-bottom:.75rem}
