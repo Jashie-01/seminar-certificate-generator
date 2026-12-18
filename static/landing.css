@@ -393,6 +393,10 @@
   margin-top: 1rem;
 }
 
+.landing-page .participant-signature-actions {
+  gap: .5rem;
+}
+
 .landing-page[data-view="verify"] main > form.box {
   max-width: 42rem;
   margin-right: auto;

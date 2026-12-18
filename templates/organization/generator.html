@@ -18,7 +18,6 @@
       </div>
       <div class="generator-step-tools">
         <span id="step-1-state" class="generator-step-state" data-state="pending">Waiting for CSV</span>
-        <a class="btn csv-template-download" href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv">Download CSV template</a>
       </div>
     </div>
     <label id="drop" class="generator-drop">
@@ -34,30 +33,23 @@
       <div class="generator-step-heading">
         <span class="generator-step-number">2</span>
         <div>
-          <h2 id="step-2-title">Choose seminar and certificate design</h2>
-          <p>Choose one of your completed seminars, review its wording, and add up to two signatories.</p>
+          <h2 id="step-2-title">Certificate design</h2>
+          <p>Review the certificate wording and add up to two signatories.</p>
         </div>
       </div>
-      <span id="step-2-state" class="generator-step-state" data-state="pending">Choose a seminar</span>
+      <span id="step-2-state" class="generator-step-state" data-state="pending">Certificate design</span>
     </div>
 
-    <label class="field-label" for="event">Seminar</label>
-    <select name="seminar_id" id="event" required>
-      {% if seminars %}
-      <option value="" selected disabled>Choose a seminar</option>
-      {% for s in seminars %}
-      <option value="{{ s.id }}"
-              data-signatory-one-name="{{ s.signatory1_name or '' }}"
-              data-signatory-one-title="{{ s.signatory1_title or '' }}"
-              data-signatory-two-name="{{ s.signatory2_name or '' }}"
-              data-signatory-two-title="{{ s.signatory2_title or '' }}">
-        {{ s.title }} - {{ s.date }}
-      </option>
-      {% endfor %}
-      {% else %}
-      <option value="" selected disabled>No seminars available</option>
-      {% endif %}
-    </select>
+    {% if seminars %}
+    {% set selected_seminar = seminars[0] %}
+    <input type="hidden" name="seminar_id" id="event" value="{{ selected_seminar.id }}"
+           data-signatory-one-name="{{ selected_seminar.signatory1_name or '' }}"
+           data-signatory-one-title="{{ selected_seminar.signatory1_title or '' }}"
+           data-signatory-two-name="{{ selected_seminar.signatory2_name or '' }}"
+           data-signatory-two-title="{{ selected_seminar.signatory2_title or '' }}">
+    {% else %}
+    <input type="hidden" name="seminar_id" id="event" value="">
+    {% endif %}
 
     <label class="field-label" for="tpl">Certificate wording</label>
     <textarea name="template" id="tpl" maxlength="300">for actively participating in {event_title}, held on {event_date}</textarea>
@@ -108,9 +100,9 @@
       <span id="step-3-state" class="generator-step-state" data-state="pending">Complete steps 1 and 2</span>
     </div>
 
-    <p id="sum" class="generator-summary" aria-live="polite">Upload a CSV and choose a seminar to continue.</p>
+    <p id="sum" class="generator-summary" aria-live="polite">Upload a CSV to continue.</p>
     {% if not seminars %}
-    <p>Complete one of your seminars before generating certificates. <a href="/organization/dashboard">View Events</a></p>
+    <p>Certificate generation is unavailable until this organization has a completed seminar. <a href="/organization/dashboard">View Events</a></p>
     {% endif %}
     <label class="sandbox-option" for="sandbox">
       <input id="sandbox" type="checkbox" name="sandbox" checked>

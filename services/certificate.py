@@ -1,6 +1,6 @@
 """PDF certificate with a goQR verification code."""
 
-import io, os
+import base64, io, os
 from datetime import date as date_class
 from functools import lru_cache
 import requests
@@ -120,6 +120,7 @@ def make_pdf(
     template="for actively participating in {event_title}, held on {event_date}",
     email="",
     signatories=None,
+    participant_signature=None,
 ):
     if signatories and len(signatories) > 2:
         raise ValueError("Certificates support at most two signatories.")
@@ -218,6 +219,21 @@ def make_pdf(
         align="C",
     )
     signatory_y = max(163, min(pdf.get_y() + 12, 168))
+
+    if participant_signature:
+        try:
+            signature = participant_signature
+            if signature.startswith("data:image/png;base64,"):
+                signature = signature.split(",", 1)[1]
+            pdf.image(
+                io.BytesIO(base64.b64decode(signature)),
+                x=245,
+                y=143,
+                w=38,
+                h=14,
+            )
+        except (ValueError, TypeError):
+            pass
 
     def draw_signatory(x, width, signatory, y):
         name = latin(signatory["name"])

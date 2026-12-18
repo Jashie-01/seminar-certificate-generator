@@ -10,6 +10,44 @@
     <a class="btn" href="/organization/seminars/new">Create seminar</a>
   </div>
 
+  <section class="organization-calendar" aria-labelledby="organization-calendar-heading">
+    <div class="organization-calendar-heading">
+      <h2 id="organization-calendar-heading">{{ calendar_view.title }}</h2>
+      <div class="organization-calendar-navigation">
+        <a class="btn ghost" href="/organization/dashboard?month={{ calendar_view.previous }}"
+           aria-label="Previous month">&larr; Previous</a>
+        <a class="btn ghost" href="/organization/dashboard?month={{ calendar_view.next }}"
+           aria-label="Next month">Next &rarr;</a>
+      </div>
+    </div>
+    <div class="organization-calendar-grid">
+      <div class="organization-calendar-weekdays" aria-hidden="true">
+        {% for weekday in ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] %}
+        <span>{{ weekday }}</span>
+        {% endfor %}
+      </div>
+      <div class="organization-calendar-weeks">
+        {% for week in calendar_view.weeks %}
+        <div class="organization-calendar-week">
+          {% for day in week %}
+          <div class="organization-calendar-day{% if not day.in_month %} outside-month{% endif %}">
+            <time datetime="{{ day.iso }}">{{ day.day }}</time>
+            {% for seminar in day.events %}
+            <a class="organization-calendar-event"
+               href="/organization/seminars/{{ seminar.id }}"
+               title="{{ seminar.title }}{% if seminar.start_time %} at {{ seminar.start_time }} PHT{% endif %}">
+              {% if seminar.start_time %}<small>{{ seminar.start_time }}</small>{% endif %}
+              <span>{{ seminar.title }}</span>
+            </a>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
   {% if seminars %}
   <h2 class="organization-seminars-heading">Your events and seminars</h2>
   <div class="organization-management-list">
@@ -23,7 +61,9 @@
         </span>
         <p>{{ seminar.application_count }} application{{ '' if seminar.application_count == 1 else 's' }} · {{ seminar.attendee_count }} marked present</p>
       </div>
-      <a class="btn" href="/organization/seminars/{{ seminar.id }}">Manage seminar</a>
+      <div class="organization-card-actions">
+        <a class="btn" href="/organization/seminars/{{ seminar.id }}">Manage seminar</a>
+      </div>
     </article>
     {% endfor %}
   </div>

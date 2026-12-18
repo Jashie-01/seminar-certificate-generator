@@ -3,10 +3,6 @@
 <section class="box delivery-log-card" aria-labelledby="delivery-log-heading">
   <div class="upload-heading delivery-log-heading">
     <h2 id="delivery-log-heading">Delivery log</h2>
-    <button type="button" class="ghost modal-trigger"
-            data-modal-open="resend-queue-modal" aria-controls="resend-queue-modal">
-      Resend queue ({{ failed|length }})
-    </button>
   </div>
 
   <div class="delivery-log-search">
@@ -131,36 +127,3 @@
 {% endcall %}
 {% endfor %}
 
-{% call modal("resend-queue-modal", "Resend queue") %}
-<p class="delivery-queue-summary">
-  {{ failed|length }} failed delivery record{{ 's' if failed|length != 1 else '' }} for this organization.
-</p>
-<div class="delivery-queue-list{% if failed|length > 6 %} delivery-queue-list-scrollable{% endif %}"
-     {% if failed|length > 6 %}role="region" tabindex="0" aria-label="Scrollable resend queue"{% endif %}>
-  {% if failed %}
-    {% for r in failed %}
-    <div class="delivery-queue-entry">
-      <div class="delivery-queue-info">
-        <strong>{{ r.name }}</strong>
-        <small>{{ r.reason or 'No error details recorded.' }}</small>
-        <span>{{ r.code }} · {{ r.seminar_title or 'Unknown seminar' }}</span>
-      </div>
-      <form method="post" action="/organization/resend" class="delivery-queue-resend">
-        {{ csrf() }}
-        <input type="hidden" name="id" value="{{ r.id }}">
-        <button class="ghost" type="submit">Resend</button>
-      </form>
-    </div>
-    {% endfor %}
-  {% else %}
-  <p class="delivery-queue-empty">No failed deliveries.</p>
-  {% endif %}
-</div>
-{% if failed %}
-<form method="post" action="/organization/resend" class="delivery-queue-retry-all">
-  {{ csrf() }}
-  <p>Retry all failed deliveries for this organization.</p>
-  <button type="submit">Retry all failures</button>
-</form>
-{% endif %}
-{% endcall %}

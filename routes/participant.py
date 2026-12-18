@@ -4,7 +4,7 @@ import os
 import re
 import sqlite3
 from datetime import date
-from flask import Response, abort, flash, g, redirect, request, url_for
+from flask import Response, abort, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 from services.certificate import make_pdf, signatories_from_record
@@ -95,6 +95,33 @@ def init(app):
             flash("Your profile has been updated.", "success")
             return redirect("/profile")
         return page("profile")
+
+    @app.post("/profile/signature")
+    def save_signature():
+        if not g.user:
+            return redirect("/login")
+        if g.user["role"] != "participant":
+            abort(403)
+        signature_data = request.form.get("signature_data", "").strip()
+        if not signature_data:
+            flash("Draw a signature before saving.", "error")
+            return redirect("/profile")
+        if not signature_data.startswith("data:image/png;base64,"):
+            flash("The signature could not be read.", "error")
+            return redirect("/profile")
+        if len(signature_data) > 1_000_000:
+            flash("The signature is too large.", "error")
+            return redirect("/profile")
+        g.db.execute(
+            "UPDATE users SET signature_data=? WHERE id=?",
+            (signature_data, g.user["id"]),
+        )
+        g.db.commit()
+        pending_seminar = session.pop("pending_seminar_application", None)
+        flash("Your participant signature has been saved.", "success")
+        if pending_seminar:
+            return redirect(url_for("apply_to_seminar", seminar_id=pending_seminar))
+        return redirect("/profile")
 
     @app.post("/profile/password")
     def change_password():
@@ -206,6 +233,7 @@ def init(app):
                 cert["template"],
                 cert["email"],
                 signatories=signatories_from_record(cert),
+                participant_signature=cert["signature_data"],
             ),
             mimetype="application/pdf",
         )

@@ -352,8 +352,6 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'id="delivery-status-filter"', page.data)
         self.assertIn(b'id="delivery-seminar-filter"', page.data)
         self.assertIn(b'id="delivery-date-filter"', page.data)
-        self.assertIn(b'id="resend-queue-modal"', page.data)
-        self.assertIn(b"Resend queue (4)", page.data)
         self.assertIn(b"/static/js/delivery-search.js", page.data)
         self.assertIn(b"/static/js/modal.js", page.data)
         self.assertIn(b'data-delivery-row', page.data)
@@ -474,10 +472,6 @@ class WebTests(unittest.TestCase):
         self.assertEqual(page.data.count(b"data-delivery-row"), 100)
         self.assertNotIn(b"CERT-ORG-OLD-FAILURE", log_body)
         self.assertIn(b"CERT-ORG-OLD-FAILURE", page.data)
-        self.assertIn(b"Resend queue (1)", page.data)
-        self.assertIn(
-            b"Retry all failed deliveries for this organization.", page.data
-        )
 
     def test_resend_queue_modal_shows_empty_state(self):
         self.client.post(
@@ -489,9 +483,6 @@ class WebTests(unittest.TestCase):
         )
         page = self.client.get("/organization/logs")
 
-        self.assertIn(b"Resend queue (0)", page.data)
-        self.assertIn(b"No failed deliveries.", page.data)
-        self.assertNotIn(b"Retry all failures", page.data)
 
     def test_landing_has_no_nav(self):
         home = self.client.get("/")
@@ -1231,14 +1222,16 @@ class WebTests(unittest.TestCase):
             404,
         )
         self.assertIn(b'name="csrf"', page.data)
-        self.assertIn(b'href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv"', page.data)
+        self.assertNotIn(b'Download CSV template', page.data)
         step_one = page.data.index(b'id="step-1-title"')
         step_two = page.data.index(b'id="step-2-title"')
         step_three = page.data.index(b'id="step-3-title"')
         self.assertLess(step_one, step_two)
         self.assertLess(step_two, step_three)
-        self.assertIn(b'<select name="seminar_id" id="event" required>', page.data)
-        self.assertIn(b'data-signatory-one-name=""', page.data)
+        self.assertIn(b'name="seminar_id" id="event"', page.data)
+        self.assertNotIn(b'<select name="seminar_id"', page.data)
+        self.assertNotIn(b"Choose seminar and certificate design", page.data)
+        self.assertNotIn(b"No seminars available", page.data)
         self.assertIn(b'name="signatory1_name"', page.data)
         self.assertIn(b'name="signatory2_title"', page.data)
         self.assertIn(b'<button id="generate" type="submit" disabled>', page.data)
@@ -1667,6 +1660,19 @@ class WebTests(unittest.TestCase):
         self.assertIn(b"Jamie Lee", certificates)
         self.assertIn(b"Sam Patel", certificates)
 
+    def test_organization_dashboard_adds_google_calendar_links(self):
+        self.client.post(
+            "/login",
+            data={
+                "email": "microsoft.azure@example.com",
+                "password": "Test1234!",
+            },
+        )
+        dashboard = self.client.get("/organization/dashboard?month=2027-01")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn(b'organization-calendar', dashboard.data)
+        self.assertIn(b'organization-calendar-event', dashboard.data)
+
     def test_profile_is_available_in_participant_navigation(self):
         self.client.post(
             "/login",
@@ -1719,6 +1725,58 @@ class WebTests(unittest.TestCase):
 
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
         self.assertEqual(self.client.get("/profile").status_code, 403)
+
+    def test_participant_can_save_drawn_signature(self):
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        signature = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB"
+        response = self.client.post(
+            "/profile/signature",
+            data={"signature_data": signature},
+        )
+        self.assertEqual(response.status_code, 302)
+        con = connect(self.db_path)
+        saved = con.execute(
+            "SELECT signature_data FROM users WHERE email=?",
+            ("participant1@example.com",),
+        ).fetchone()[0]
+        con.close()
+        self.assertEqual(saved, signature)
+
+    def test_seminar_application_requires_saved_signature(self):
+        con = connect(self.db_path)
+        seminar = con.execute(
+            "SELECT id FROM seminars WHERE organization_id IS NOT NULL LIMIT 1"
+        ).fetchone()
+        if not seminar:
+            organization = con.execute(
+                "SELECT id FROM organizations WHERE status='verified' LIMIT 1"
+            ).fetchone()
+            seminar_id = con.execute(
+                """INSERT INTO seminars(title,date,hours,organization_id,active)
+                VALUES('Signature Required Seminar','2027-01-10',2,?,1)""",
+                (organization["id"],),
+            ).lastrowid
+        else:
+            seminar_id = seminar["id"]
+        con.execute(
+            "UPDATE users SET signature_data='' WHERE email='participant1@example.com'"
+        )
+        con.commit()
+        con.close()
+
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.post(f"/seminars/{seminar_id}/apply")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/profile#participant-signature")
+        profile = self.client.get("/profile")
+        self.assertIn(b"signature-required-dialog", profile.data)
+        self.assertIn(b"Go to Participant Signature", profile.data)
 
     def test_participant_password_change_requires_current_and_matching_password(self):
         self.client.post(

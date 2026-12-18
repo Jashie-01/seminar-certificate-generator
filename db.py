@@ -6,7 +6,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
  password TEXT NOT NULL, role TEXT NOT NULL,
  college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE, active INTEGER NOT NULL DEFAULT 1,
- organization_id INTEGER REFERENCES organizations(id) ON DELETE CASCADE);
+ organization_id INTEGER REFERENCES organizations(id) ON DELETE CASCADE,
+ signature_data TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS organizations(
  id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
  status TEXT NOT NULL DEFAULT 'unverified',
@@ -69,6 +70,8 @@ def connect(path):
             "ALTER TABLE users ADD COLUMN organization_id "
             "INTEGER REFERENCES organizations(id) ON DELETE CASCADE"
         )
+    if "signature_data" not in user_columns:
+        con.execute("ALTER TABLE users ADD COLUMN signature_data TEXT NOT NULL DEFAULT ''")
     con.execute(
         """CREATE UNIQUE INDEX IF NOT EXISTS idx_organization_user
         ON users(organization_id)

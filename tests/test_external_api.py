@@ -166,6 +166,18 @@ class ExternalApiTests(unittest.TestCase):
         self.assertIn('align="center"', html_content)
         self.assertIn("word-break:break-all", html_content)
 
+    def test_delivery_missing_provider_configuration_fails_cleanly(self):
+        con = connect(":memory:")
+        seed(con)
+        with patch.dict(os.environ, {"BREVO_API_KEY": "", "SENDER_EMAIL": ""}):
+            status = mailer.deliver(con, 1, False, "http://example.test/")
+        reason = con.execute(
+            "SELECT reason FROM deliveries WHERE certificate_id=1"
+        ).fetchone()[0]
+        con.close()
+        self.assertEqual(status, "Failed")
+        self.assertIn("not configured", reason)
+
 
 if __name__ == "__main__":
     unittest.main()

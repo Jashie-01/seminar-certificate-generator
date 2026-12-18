@@ -29,6 +29,43 @@
     </form>
   </section>
 
+  {% if session.pending_seminar_application %}
+  <dialog id="signature-required-dialog" class="app-modal signature-required-dialog"
+          aria-labelledby="signature-required-heading">
+    <div class="signature-required-dialog-content">
+      <h2 id="signature-required-heading">Participant signature required</h2>
+      <p>You need to add your participant signature before applying to this seminar.</p>
+      <div class="signature-required-dialog-actions">
+        <button type="button" class="ghost" data-signature-dialog-close>Not now</button>
+        <a class="btn" href="#participant-signature" data-signature-dialog-go>
+          Go to Participant Signature
+        </a>
+      </div>
+    </div>
+  </dialog>
+  {% endif %}
+
+  <section id="participant-signature" class="box participant-profile" aria-labelledby="signature-heading">
+    <h2 id="signature-heading">Participant signature</h2>
+    <p>Draw the signature that will appear on your certificates.</p>
+    {% if g.user.signature_data %}
+    <img class="saved-participant-signature" src="{{ g.user.signature_data }}" alt="Saved participant signature">
+    {% endif %}
+    <div class="participant-signature-pad-wrap">
+      <canvas id="participant-signature-pad" width="600" height="180"
+              aria-label="Draw your participant signature"></canvas>
+    </div>
+    <div class="participant-signature-actions">
+      <button type="button" id="clear-participant-signature" class="ghost">Clear</button>
+      <form method="post" action="/profile/signature" id="participant-signature-form"
+            class="participant-signature-save-form">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <input type="hidden" name="signature_data" id="participant-signature-data">
+        <button type="submit" id="save-participant-signature">Save signature</button>
+      </form>
+    </div>
+  </section>
+
   <section class="box participant-profile profile-security" aria-labelledby="password-heading">
     <h2 id="password-heading">Change password</h2>
     <p>Use your current password to set a new password between 8 and 128 characters.</p>
@@ -52,4 +89,18 @@
   </section>
 
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/participant-signature.js"></script>
+<script>
+  const signatureDialog = document.getElementById("signature-required-dialog");
+  if (signatureDialog) {
+    signatureDialog.showModal();
+    signatureDialog.querySelector("[data-signature-dialog-close]")
+      ?.addEventListener("click", () => signatureDialog.close());
+    signatureDialog.querySelector("[data-signature-dialog-go]")
+      ?.addEventListener("click", () => signatureDialog.close());
+  }
+</script>
 {% endblock %}

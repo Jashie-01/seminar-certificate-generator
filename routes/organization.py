@@ -2,7 +2,7 @@
 
 import csv, io, os, re
 import sqlite3
-from datetime import datetime, time as datetime_time, timedelta
+from datetime import date, datetime, time as datetime_time, timedelta, timezone
 from flask import (
     Response,
     abort,
@@ -93,7 +93,6 @@ def _open_seminar(seminar_id):
         (seminar_id, now.date().isoformat(), now.date().isoformat(), now.strftime("%H:%M")),
     ).fetchone()
 
-
 def init(app):
     @app.get("/organization/logs")
     @organization_only
@@ -183,10 +182,53 @@ def init(app):
             ORDER BY s.date DESC,s.start_time DESC,s.id DESC""",
             g.organization["id"],
         )
+        seminars = [dict(seminar) for seminar in seminars]
+
+        requested_month = request.args.get("month", "")
+        try:
+            calendar_month = datetime.strptime(requested_month, "%Y-%m").date().replace(day=1)
+        except ValueError:
+            calendar_month = date.today().replace(day=1)
+
+        if calendar_month.month == 1:
+            previous_month = calendar_month.replace(year=calendar_month.year - 1, month=12)
+        else:
+            previous_month = calendar_month.replace(month=calendar_month.month - 1)
+        if calendar_month.month == 12:
+            next_month = calendar_month.replace(year=calendar_month.year + 1, month=1)
+        else:
+            next_month = calendar_month.replace(month=calendar_month.month + 1)
+
+        first_offset = (calendar_month.weekday() + 1) % 7
+        grid_start = calendar_month - timedelta(days=first_offset)
+        weeks = []
+        seminars_by_date = {}
+        for seminar in seminars:
+            seminars_by_date.setdefault(seminar["date"], []).append(seminar)
+        for week_number in range(6):
+            week = []
+            for day_number in range(7):
+                day = grid_start + timedelta(days=(week_number * 7) + day_number)
+                week.append({
+                    "date": day,
+                    "iso": day.isoformat(),
+                    "day": day.day,
+                    "in_month": day.month == calendar_month.month,
+                    "events": seminars_by_date.get(day.isoformat(), []),
+                })
+            weeks.append(week)
+
+        calendar_view = {
+            "title": calendar_month.strftime("%B %Y"),
+            "weeks": weeks,
+            "previous": previous_month.strftime("%Y-%m"),
+            "next": next_month.strftime("%Y-%m"),
+        }
         return page(
             "organization_dashboard",
             organization=organization,
             seminars=seminars,
+            calendar_view=calendar_view,
         )
 
     @app.get("/organization/generator")
@@ -477,7 +519,7 @@ def init(app):
         certificate = g.db.execute(
             """SELECT c.code,u.name,u.email,s.title,s.date,s.template,
                 s.signatory1_name,s.signatory1_title,
-                s.signatory2_name,s.signatory2_title
+                s.signatory2_name,s.signatory2_title,u.signature_data
             FROM certificates c
             JOIN users u ON u.id=c.user_id
             JOIN seminars s ON s.id=c.seminar_id
@@ -504,6 +546,7 @@ def init(app):
                 certificate["template"],
                 certificate["email"],
                 signatories=signatories_from_record(certificate),
+                participant_signature=certificate["signature_data"],
             ),
             mimetype="application/pdf",
         )
@@ -761,6 +804,11 @@ def init(app):
                 return redirect(
                     url_for("login_page", next=request.path)
                 )
+            flash(
+                "Create your participant signature in Profile before applying.",
+                "signature_required",
+            )
+            session["pending_seminar_application"] = seminar_id
             try:
                 cursor = g.db.execute(
                     """INSERT INTO users(name,email,password,role)
@@ -768,19 +816,21 @@ def init(app):
                     (name, email, generate_password_hash(password)),
                 )
                 user_id = cursor.lastrowid
-                g.db.execute(
-                    """INSERT INTO seminar_applications(seminar_id,user_id)
-                    VALUES(?,?)""",
-                    (seminar_id, user_id),
-                )
                 g.db.commit()
             except sqlite3.IntegrityError:
                 g.db.rollback()
                 flash("Your account or application could not be created. Please try again.")
                 return redirect(url_for("apply_to_seminar", seminar_id=seminar_id))
             session["uid"] = user_id
-            flash("Your account was created and your application was submitted.")
-            return redirect(url_for("apply_to_seminar", seminar_id=seminar_id))
+            return redirect(url_for("profile") + "#participant-signature")
+
+        if not (g.user["signature_data"] or "").strip():
+            session["pending_seminar_application"] = seminar_id
+            flash(
+                "Add your participant signature before applying.",
+                "signature_required",
+            )
+            return redirect(url_for("profile") + "#participant-signature")
 
         g.db.execute(
             "INSERT INTO seminar_applications(seminar_id,user_id) VALUES(?,?)",

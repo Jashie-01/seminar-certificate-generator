@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from flask import abort, current_app, g, jsonify, redirect, render_template, request, url_for
 
-CERTS = """SELECT c.code,u.name,u.id user_id,u.email,u.college AS organization,
+CERTS = """SELECT c.code,u.name,u.id user_id,u.email,u.college AS organization,u.signature_data,
  c.id cert_id,s.title,s.date,s.hours,s.template,
  s.organization_id AS host_organization_id,
  o.name AS host_organization,

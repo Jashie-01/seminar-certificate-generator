@@ -47,6 +47,16 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .generator-step progress{margin-top:1rem}
 @media(max-width:640px){.generator-step-header{flex-direction:column}.generator-step-tools{justify-content:flex-start}.generator-signatory-grid{grid-template-columns:1fr}.generator-actions{flex-direction:column;align-items:stretch}.generator-actions a{text-align:center}.generator-actions button{width:100%}}
 .participants-heading .btn{white-space:nowrap}
+#participant-signature-pad{width:100%;max-width:600px;height:auto;border:1px solid #cbd5e1;border-radius:8px;background:#fff;touch-action:none}
+.participant-signature-pad-wrap{width:min(100%,600px);margin-inline:auto}
+.participant-signature-actions{display:flex;align-items:center;justify-content:flex-end;gap:.5rem;width:min(100%,600px);margin:.75rem auto 0}
+.participant-signature-save-form{margin:0}
+.signature-required-dialog{width:min(30rem,calc(100% - 2rem));border:0;border-radius:12px;padding:0;box-shadow:0 20px 60px rgba(15,23,42,.35)}
+.signature-required-dialog::backdrop{background:rgba(15,23,42,.55)}
+.signature-required-dialog-content{padding:1.5rem}
+.signature-required-dialog-content h2{margin-top:0}
+.signature-required-dialog-actions{display:flex;justify-content:flex-end;gap:.75rem;margin-top:1.25rem}
+.saved-participant-signature{display:block;width:min(300px,100%);max-height:90px;object-fit:contain;border:1px solid #e5e7eb;border-radius:8px;background:#fff}
 .participants-heading-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem}
 .certificate-request-queue{margin:0 0 1.25rem}
 .certificate-request-queue>h2{margin-bottom:.75rem}
@@ -124,6 +134,23 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .organization-certificate-select-list span{overflow-wrap:anywhere}
 .organization-certificate-select-list input{flex:0 0 auto;width:auto;margin:0}
 .organization-management-card,.organization-applicant-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border:1px solid var(--line);border-radius:8px;background:#fff}
+.organization-card-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.5rem}
+.organization-calendar{margin:1.25rem 0;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.organization-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.85rem 1rem;border-bottom:1px solid var(--line)}
+.organization-calendar-heading h2{margin:0}
+.organization-calendar-navigation{display:flex;gap:.5rem}
+.organization-calendar-weekdays,.organization-calendar-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.organization-calendar-weekdays span{padding:.45rem;border-right:1px solid var(--line);text-align:center;font-size:.78rem;font-weight:700;color:#475569}
+.organization-calendar-weekdays span:last-child{border-right:0}
+.organization-calendar-week{min-height:7rem}
+.organization-calendar-day{min-width:0;min-height:7rem;padding:.35rem;border-top:1px solid var(--line);border-right:1px solid var(--line);background:#fff}
+.organization-calendar-week .organization-calendar-day:last-child{border-right:0}
+.organization-calendar-day.outside-month{background:#f8fafc;color:#94a3b8}
+.organization-calendar-day time{display:block;margin-bottom:.25rem;font-size:.78rem;font-weight:700}
+.organization-calendar-event{display:block;margin:.2rem 0;padding:.25rem .35rem;border-radius:5px;background:#dbe4ff;color:#1e3a8a;text-decoration:none;overflow-wrap:anywhere}
+.organization-calendar-event small{display:block;font-size:.68rem;font-weight:700}
+.organization-calendar-event span{font-size:.72rem;font-weight:700}
+@media(max-width:700px){.organization-calendar{overflow-x:auto}.organization-calendar-heading{min-width:700px}.organization-calendar-grid{min-width:700px}}
 .organization-management-card h2,.organization-applicant-card h3{margin:0;overflow-wrap:anywhere}
 .organization-management-card p,.organization-applicant-card p{margin:.25rem 0;color:#475569}
 .organization-event-form{max-width:52rem}

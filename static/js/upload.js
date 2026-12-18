@@ -22,7 +22,8 @@
   ];
 
   if (!(form instanceof HTMLFormElement) || !(file instanceof HTMLInputElement)
-      || !(seminar instanceof HTMLSelectElement) || !(template instanceof HTMLTextAreaElement)
+      || !((seminar instanceof HTMLSelectElement) || (seminar instanceof HTMLInputElement))
+      || !(template instanceof HTMLTextAreaElement)
       || !(generate instanceof HTMLButtonElement) || !(preview instanceof HTMLButtonElement)
       || !(progress instanceof HTMLProgressElement) || !(summary instanceof HTMLElement)
       || !(fileInfo instanceof HTMLElement) || !(livePreview instanceof HTMLElement)
@@ -43,25 +44,23 @@
   }
 
   function updateReadiness() {
-    const hasSeminars = seminar.options.length > 1;
-    const hasSeminar = hasSeminars && Boolean(seminar.value);
+    const hasSeminars = Boolean(seminar.value);
+    const hasSeminar = hasSeminars;
 
     preview.disabled = !hasSeminar;
     if (!hasSeminars) {
-      setStepState(stepTwo, "No seminars available", "error");
+      setStepState(stepTwo, "Certificate design unavailable", "error");
     } else {
-      setStepState(stepTwo, hasSeminar ? "Seminar selected" : "Choose a seminar", hasSeminar ? "ready" : "pending");
+      setStepState(stepTwo, "Certificate design ready", "ready");
     }
 
     generate.disabled = !(csvReady && hasSeminar);
     if (!hasSeminars) {
-      setStepState(stepThree, "Add a seminar before generating", "error");
+      setStepState(stepThree, "Certificate setup unavailable", "error");
     } else if (csvReady && hasSeminar) {
       setStepState(stepThree, hasInvalidRows ? "Ready with row warnings" : "Ready", hasInvalidRows ? "warning" : "ready");
     } else if (!csvReady && file.files.length) {
       setStepState(stepThree, "Check the CSV", "pending");
-    } else if (!hasSeminar) {
-      setStepState(stepThree, "Choose a seminar", "pending");
     } else {
       setStepState(stepThree, "Upload a CSV", "pending");
     }
@@ -76,7 +75,7 @@
 
     if (!selectedFile) {
       fileInfo.textContent = "No file selected";
-      summary.textContent = "Upload a CSV and choose a seminar to continue.";
+      summary.textContent = "Upload a CSV to continue.";
       setStepState(stepOne, "Waiting for CSV", "pending");
       updateReadiness();
       return;
@@ -146,8 +145,7 @@
   }
 
   function loadSeminarSignatories() {
-    const option = seminar.selectedOptions[0];
-    const data = option ? option.dataset : {};
+    const data = seminar.dataset;
     signatoryInputs[0].value = data.signatoryOneName || "";
     signatoryInputs[1].value = data.signatoryOneTitle || "";
     signatoryInputs[2].value = data.signatoryTwoName || "";
@@ -168,10 +166,12 @@
   });
 
   file.addEventListener("change", validateFile);
-  seminar.addEventListener("change", () => {
-    loadSeminarSignatories();
-    updateReadiness();
-  });
+  if (seminar instanceof HTMLSelectElement) {
+    seminar.addEventListener("change", () => {
+      loadSeminarSignatories();
+      updateReadiness();
+    });
+  }
   dropZone.addEventListener("dragover", event => event.preventDefault());
   dropZone.addEventListener("drop", event => {
     event.preventDefault();
