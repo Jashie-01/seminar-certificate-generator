@@ -19,7 +19,7 @@ Intended users are seminar administrators, imported or registered participants, 
 ## Features and screenshots
 
 - Admin login, profile editing, seminar management, participant management, and edit/delete controls.
-- CSV acquisition, validation, cleanup, certificate processing, SQLite storage, and a logged Serve stage.
+- CSV and Excel attendee uploads, validation, cleanup, certificate processing, SQLite storage, and a logged Serve stage. The Excel template is generated on demand; uploaded `.xlsx` files are converted to the existing CSV pipeline input.
 - PDF certificates with unique codes, QR verification, and self-hosted Inter fonts; participants can also download a Certificate of Appearance for each issued seminar.
 - Brevo HTTP email delivery, delivery logs, and retry actions. Email is simulated when sandbox mode is enabled or live credentials are unavailable.
 - Participant password setup, profiles, certificate previews, and downloads for participation and appearance certificates. Both documents use the same event details, organizer signatures, and verification code.
@@ -41,6 +41,7 @@ The [Compare page](https://seminar-certificate-generator.onrender.com/compare) h
 - **Backend:** Flask.
 - **Database:** SQLite.
 - **PDF:** fpdf2.
+- **Excel templates and imports:** openpyxl.
 - **Frontend:** HTML templates, CSS, and small vanilla JavaScript files; no JavaScript framework.
 - **External HTTP:** requests and python-dotenv.
 - **Testing:** Python `unittest` and Flask's test client.
@@ -62,6 +63,7 @@ Installed modules recorded from the workspace Python environment:
 | itsdangerous | 2.2.0 |
 | Jinja2 | 3.1.6 |
 | MarkupSafe | 3.0.4 |
+| openpyxl | 3.1.5 |
 | Pillow | 13.0.0 |
 | pip | 26.2.1 |
 | python-dotenv | 1.1.1 |
@@ -95,7 +97,7 @@ Run the six `PipelineStage` subclasses in order with `python -m pipeline.run`. E
 
 | Stage | Input | Output |
 | --- | --- | --- |
-| Acquire | CSV text with `name` and `email` columns | List of row dictionaries |
+| Acquire | CSV text with `name` and `email` columns (direct CSV uploads or converted Excel uploads) | List of row dictionaries |
 | Validate | Acquired rows | Rows with required fields and valid email; rejected row reasons are logged |
 | Clean | Valid rows | Normalized `Participant` objects with duplicate email addresses removed |
 | Process | Clean participants and seminar ID | `Certificate` objects with unique codes |
@@ -229,9 +231,9 @@ Run the required suite:
 python -m unittest discover -s tests -v
 ```
 
-The current source has 92 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, admin-only signature persistence and PDF placement, participant Certificate of Appearance downloads, and mocked external calls.
+The current source has 99 tests, including positive, negative, and boundary cases for every pipeline stage, model methods, custom exceptions, API status and JSON behavior, admin-only signature persistence and PDF placement, participant Certificate of Appearance downloads, Excel template/import cases, and mocked external calls.
 
-The screenshot below records the previous captured run of 83 tests. The latest 92-test result is recorded in [docs/test-results.txt](./docs/test-results.txt):
+The screenshot below records the previous captured run of 83 tests. The latest 99-test result is recorded in [docs/test-results.txt](./docs/test-results.txt):
 
 ![Main-branch test run showing 83 tests and OK](./docs/test-results.png)
 
@@ -249,7 +251,7 @@ The live URL above was checked, but the latest workspace changes are not yet con
 
 ## AI Slop vs. engineered version
 
-The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The recorded branch-specific results are 11 passing tests on `ai-slop` and 92 passing tests in the latest run on the engineered version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
+The earlier draft is preserved on `ai-slop` and must never be deployed. The `/compare` page contains before-and-after screenshots for five pages. The recorded branch-specific results are 11 passing tests on `ai-slop` and 99 passing tests in the latest run on the engineered version. These are different test suites; no common suite has yet been run against both versions, so do not claim specific test failures in `ai-slop` without that comparison.
 
 | Area | AI draft | Engineered version |
 | --- | --- | --- |
@@ -261,7 +263,7 @@ The earlier draft is preserved on `ai-slop` and must never be deployed. The `/co
 | Accessibility | Basic markup | Labels, status roles, and keyboard-friendly controls |
 | Responsiveness | Less consistent layouts | Mobile breakpoints for tables and screenshot pairs |
 | Performance | Repeated uncached work | Cached QR fetches and focused database queries |
-| Tests | 11 tests passed in its branch-specific suite | 92 tests passed in the latest recorded run |
+| Tests | 11 tests passed in its branch-specific suite | 99 tests passed in the latest recorded run |
 | Documentation | Minimal | README, pipeline guide, architecture page, and compare page |
 
 ## AI usage disclosure

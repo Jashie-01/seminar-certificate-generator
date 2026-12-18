@@ -9,19 +9,19 @@
       <div class="generator-step-heading">
         <span class="generator-step-number">1</span>
         <div>
-          <h2 id="step-1-title">Upload attendee CSV</h2>
+          <h2 id="step-1-title">Upload attendee CSV or Excel</h2>
           <p>Choose the attendee list for the seminar. Name and email are required.</p>
         </div>
       </div>
       <div class="generator-step-tools">
-        <span id="step-1-state" class="generator-step-state" data-state="pending">Waiting for CSV</span>
-        <a class="btn ghost" href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv">Download CSV template</a>
+        <span id="step-1-state" class="generator-step-state" data-state="pending">Waiting for file</span>
+        <a class="btn ghost" href="/admin/attendee-template.xlsx" download="SertiPy_Seminar_Attendees_Template.xlsx">Download CSV template</a>
       </div>
     </div>
     <label id="drop" class="generator-drop">
-      Drop your CSV here, or browse
+      Drop your CSV or Excel file here, or browse
       <small>Columns: name, email, organization. Max 1 MB</small>
-      <input id="file" type="file" name="file" accept=".csv" required>
+      <input id="file" type="file" name="file" accept=".csv,.xlsx" required>
     </label>
     <p id="info" class="generator-file-info">No file selected</p>
   </section>
@@ -105,7 +105,7 @@
       <span id="step-3-state" class="generator-step-state" data-state="pending">Complete steps 1 and 2</span>
     </div>
 
-    <p id="sum" class="generator-summary" aria-live="polite">Upload a CSV and choose a seminar to continue.</p>
+    <p id="sum" class="generator-summary" aria-live="polite">Upload a CSV or Excel file and choose a seminar to continue.</p>
     <label class="sandbox-option" for="sandbox">
       <input id="sandbox" type="checkbox" name="sandbox" checked>
       Sandbox email delivery (no real emails)
@@ -114,7 +114,7 @@
       <a href="/admin/logs">View delivery logs</a>
       <button id="generate" type="submit" disabled>Generate certificates and send</button>
     </div>
-    <progress id="bar" value="0" max="100" aria-label="CSV upload and certificate generation progress"></progress>
+    <progress id="bar" value="0" max="100" aria-label="Attendee file upload and certificate generation progress"></progress>
   </section>
 </form>
 

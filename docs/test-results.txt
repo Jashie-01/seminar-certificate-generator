@@ -1,7 +1,7 @@
 Latest test run
 Command: python -m unittest discover -s tests -v
 
-Ran 92 tests in 29.885s
+Ran 99 tests in 24.914s
 
 OK
 

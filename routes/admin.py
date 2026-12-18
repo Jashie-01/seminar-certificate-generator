@@ -2,15 +2,27 @@
 
 import base64, csv, io, os, re, sqlite3
 from datetime import date
-from flask import Response, abort, flash, g, jsonify, redirect, request, url_for
+from flask import (
+    Response,
+    abort,
+    flash,
+    g,
+    jsonify,
+    redirect,
+    request,
+    send_file,
+    url_for,
+)
 from werkzeug.security import check_password_hash, generate_password_hash
 from pipeline.run import run_pipeline
 from pipeline.stages import PipelineError
+from pipeline.attendee_upload import attendee_upload_to_csv
 from services.certificate import (
     default_signatories,
     make_pdf,
     signatories_from_record,
 )
+from services.attendee_template import build_attendee_template
 from services.mailer import deliver, send_password_setup
 from services.password_setup import issue_password_setup_token
 from services.signatures import (
@@ -222,16 +234,34 @@ def init(app):
     @app.post("/admin/check")
     @admin_only
     def check():
+        file = request.files.get("file")
+        if not file:
+            return jsonify(error="Choose a CSV or Excel file to check."), 400
         try:
             stage = Validate()
             rows = Clean().run(
                 stage.run(
-                    Acquire().run(request.files["file"].read().decode("utf-8-sig"))
+                    Acquire().run(
+                        attendee_upload_to_csv(file.read(), file.filename)
+                    )
                 )
             )
         except (PipelineError, UnicodeDecodeError) as exc:
             return jsonify(error=str(exc)), 400
         return jsonify(total=len(rows), invalid=len(stage.errors))
+
+    @app.get("/admin/attendee-template.xlsx")
+    @admin_only
+    def attendee_template():
+        return send_file(
+            build_attendee_template(),
+            as_attachment=True,
+            download_name="SertiPy_Seminar_Attendees_Template.xlsx",
+            mimetype=(
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            ),
+        )
 
     @app.route("/admin/preview")
     @admin_only
@@ -331,7 +361,7 @@ def init(app):
     def import_csv():
         sid, file = request.form.get("seminar_id"), request.files.get("file")
         if not file or not q("SELECT 1 FROM seminars WHERE id=?", sid):
-            flash("Choose an event and a CSV file.")
+            flash("Choose an event and a CSV or Excel file.")
             return import_response()
         try:
             signatory_fields, _ = parse_signatories(request.form)
@@ -350,7 +380,8 @@ def init(app):
         )
         success = False
         try:
-            log = run_pipeline(g.db, file.read().decode("utf-8-sig"), int(sid))
+            csv_text = attendee_upload_to_csv(file.read(), file.filename)
+            log = run_pipeline(g.db, csv_text, int(sid))
             new = q(
                 """SELECT id FROM certificates WHERE seminar_id=? AND id NOT IN
                        (SELECT certificate_id FROM deliveries)""",

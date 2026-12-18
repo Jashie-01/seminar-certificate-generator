@@ -4,6 +4,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 import requests
 from PIL import Image, ImageDraw
+from openpyxl import load_workbook, Workbook
 from werkzeug.security import check_password_hash
 from app import create_app
 from db import connect
@@ -17,6 +18,23 @@ from services.password_setup import TOKEN_LIFETIME, consume_password_setup_token
 from scripts.seed import seed
 
 ROW = {"name": " ana  cruz ", "email": "ANA@x.com"}
+
+
+def make_attendee_xlsx(headers=None, rows=(), sheet_name="Attendees"):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = sheet_name
+    sheet.append(["SertiPy Seminar Attendees"])
+    sheet.append(["Fill in the blue cells. Name and email are required."])
+    if headers is not None:
+        sheet.append([])
+        sheet.append(list(headers))
+        for row in rows:
+            sheet.append(list(row))
+    output = io.BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
 
 class WebTests(unittest.TestCase):
     def setUp(self):
@@ -751,12 +769,19 @@ class WebTests(unittest.TestCase):
         self.assertIn(b'addEventListener("input"', script.data)
         self.assertIn(b'addEventListener("change"', script.data)
 
-    def test_batch_generator_steps_and_attendee_csv_template(self):
+    def test_batch_generator_steps_and_attendee_template_link(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
         page = self.client.get("/admin/generator")
         self.assertIn(b'method="post" action="/import" enctype="multipart/form-data"', page.data)
         self.assertIn(b'name="csrf"', page.data)
-        self.assertIn(b'href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv"', page.data)
+        self.assertIn(
+            b'href="/admin/attendee-template.xlsx" '
+            b'download="SertiPy_Seminar_Attendees_Template.xlsx"',
+            page.data,
+        )
+        self.assertIn(b'accept=".csv,.xlsx"', page.data)
+        self.assertIn(b"Drop your CSV or Excel file here, or browse", page.data)
+        self.assertIn(b"Columns: name, email, organization. Max 1 MB", page.data)
         step_one = page.data.index(b'id="step-1-title"')
         step_two = page.data.index(b'id="step-2-title"')
         step_three = page.data.index(b'id="step-3-title"')
@@ -779,13 +804,203 @@ class WebTests(unittest.TestCase):
         self.assertNotIn(b'progress.removeAttribute("value")', script.data)
         self.assertIn(b'template: template.value', script.data)
         self.assertIn(b'signatory2_title: signatoryInputs[3].value', script.data)
-        template = self.client.get("/static/downloads/attendee-template.csv")
-        self.assertEqual(template.status_code, 200)
-        self.assertIn(b"name,email,organization", template.data)
-        self.assertNotIn(b"student_id", template.data)
         logs_page = self.client.get("/admin/logs")
         self.assertIn(b"Delivery log", logs_page.data)
         self.assertIn(b"Resend queue", logs_page.data)
+
+    def test_styled_attendee_template_download_requires_admin(self):
+        anonymous = self.client.get("/admin/attendee-template.xlsx")
+        self.assertEqual(anonymous.status_code, 403)
+
+        self.client.post(
+            "/login",
+            data={"email": "participant1@example.com", "password": "Test1234!"},
+        )
+        forbidden = self.client.get("/admin/attendee-template.xlsx")
+        self.assertEqual(forbidden.status_code, 403)
+
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.get("/admin/attendee-template.xlsx")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.mimetype,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        self.assertIn(
+            "attachment; filename=SertiPy_Seminar_Attendees_Template.xlsx",
+            response.headers["Content-Disposition"],
+        )
+
+        workbook = load_workbook(io.BytesIO(response.data))
+        sheet = workbook["Attendees"]
+        self.assertEqual(sheet["A1"].value, "SertiPy Seminar Attendees")
+        self.assertTrue(sheet["A2"].value.startswith("Fill in the blue cells."))
+        merged_ranges = {str(area) for area in sheet.merged_cells.ranges}
+        self.assertIn("A1:E1", merged_ranges)
+        self.assertIn("A2:E2", merged_ranges)
+        self.assertEqual(
+            [sheet.cell(row=4, column=column).value for column in range(1, 6)],
+            ["No.", "Name", "Email", "Organization", "Student ID"],
+        )
+        self.assertEqual(
+            [sheet.cell(row=row, column=1).value for row in range(5, 25)],
+            list(range(1, 21)),
+        )
+        self.assertEqual(sheet["A4"].fill.fgColor.rgb[-6:], "203864")
+        self.assertEqual(sheet["A4"].font.color.rgb[-6:], "FFFFFF")
+        self.assertEqual(sheet["B5"].fill.fgColor.rgb[-6:], "DDEBF7")
+        self.assertEqual(sheet["B5"].border.left.style, "thin")
+        self.assertIsNone(sheet.auto_filter.ref)
+        workbook.close()
+
+    def test_admin_check_and_import_accept_filled_xlsx(self):
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        workbook_data = make_attendee_xlsx(
+            headers=("Student ID", "Email", "No.", "Name", "Organization"),
+            rows=(
+                ("ST-55", "taylor@example.com", 1, "  Taylor Example  ", " PSU "),
+                (None, None, 2, None, None),
+            ),
+            sheet_name="Roster",
+        )
+        checked = self.client.post(
+            "/admin/check",
+            data={"file": (io.BytesIO(workbook_data), "attendees.xlsx")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(checked.status_code, 200)
+        self.assertEqual(checked.get_json(), {"total": 1, "invalid": 0})
+
+        with patch("routes.admin.deliver") as deliver_mock:
+            imported = self.client.post(
+                "/import",
+                data={
+                    "seminar_id": "1",
+                    "sandbox": "on",
+                    "file": (io.BytesIO(workbook_data), "attendees.xlsx"),
+                },
+                content_type="multipart/form-data",
+            )
+        self.assertEqual(imported.status_code, 302)
+        deliver_mock.assert_called_once()
+
+        con = connect(self.db_path)
+        user = con.execute(
+            "SELECT name, email, college FROM users WHERE email=?",
+            ("taylor@example.com",),
+        ).fetchone()
+        con.close()
+        self.assertEqual(tuple(user), ("Taylor Example", "taylor@example.com", "PSU"))
+
+    def test_admin_check_skips_blank_rows_in_excel_template(self):
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        template = self.client.get("/admin/attendee-template.xlsx")
+        checked = self.client.post(
+            "/admin/check",
+            data={
+                "file": (
+                    io.BytesIO(template.data),
+                    "SertiPy_Seminar_Attendees_Template.xlsx",
+                )
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(checked.status_code, 200)
+        self.assertEqual(checked.get_json(), {"total": 0, "invalid": 0})
+
+    def test_admin_check_reports_missing_excel_header(self):
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.post(
+            "/admin/check",
+            data={
+                "file": (
+                    io.BytesIO(
+                        make_attendee_xlsx(
+                            headers=("Full Name", "Contact"),
+                            rows=(("Taylor Example", "taylor@example.com"),),
+                        )
+                    ),
+                    "attendees.xlsx",
+                )
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.get_json(),
+            {"error": "Header row not found. Expected Name and Email columns."},
+        )
+
+    def test_admin_check_accepts_normal_csv_with_bom(self):
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.post(
+            "/admin/check",
+            data={
+                "file": (
+                    io.BytesIO(
+                        b"\xef\xbb\xbfname,email,organization\n"
+                        b"Taylor Example,taylor@example.com,PSU\n"
+                    ),
+                    "attendees.csv",
+                )
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"total": 1, "invalid": 0})
+
+    def test_admin_check_accepts_csv_with_extra_columns(self):
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.post(
+            "/admin/check",
+            data={
+                "file": (
+                    io.BytesIO(
+                        b"name,email,organization,No.,student_id\n"
+                        b"Taylor Example,taylor@example.com,PSU,1,ST-55\n"
+                    ),
+                    "attendees.csv",
+                )
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"total": 1, "invalid": 0})
+
+    def test_admin_check_enforces_one_megabyte_upload_limit(self):
+        self.client.post(
+            "/login",
+            data={"email": "admin1@example.com", "password": "Test1234!"},
+        )
+        response = self.client.post(
+            "/admin/check",
+            data={
+                "file": (
+                    io.BytesIO(b"name,email\n" + b"x" * 1_000_000),
+                    "attendees.csv",
+                )
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 413)
 
     def test_sample_pdf_preview_uses_editor_template(self):
         self.client.post("/login", data={"email": "admin1@example.com", "password": "Test1234!"})
@@ -859,7 +1074,7 @@ class WebTests(unittest.TestCase):
             {"redirect": "/admin/generator", "success": False},
         )
         page = self.client.get("/admin/generator")
-        self.assertIn(b"Choose an event and a CSV file.", page.data)
+        self.assertIn(b"Choose an event and a CSV or Excel file.", page.data)
 
     def test_participant_pages(self):
         self.client.post(

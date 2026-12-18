@@ -1,12 +1,12 @@
 ```mermaid
 flowchart LR
-  A[Acquire CSV] --> B[Validate]
+  A[Acquire CSV or converted Excel] --> B[Validate]
   B -->|valid| C[Clean]
   B -->|invalid| X[Error log]
   C --> D[Process certificate data] --> E[(Store in SQLite)] --> F[Serve: REST API and pages]
 ```
 
-Acquire, Validate, Clean, Process, Store, and Serve are separate `PipelineStage` subclasses. `python -m pipeline.run` runs them in that order and logs records in, records out, errors, status, and elapsed time. Acquire counts CSV data rows, excluding the header, as its input records. The existing `ran_at` field groups stage logs for each run; no database column is needed.
+Acquire, Validate, Clean, Process, Store, and Serve are separate `PipelineStage` subclasses. `python -m pipeline.run` runs them in that order and logs records in, records out, errors, status, and elapsed time. The admin upload accepts CSV directly or converts an Excel workbook to the same CSV text before the existing pipeline runs. Excel imports read the `Attendees` sheet (or the active sheet), find the `Name` and `Email` headers, and map fields by header. Acquire counts CSV data rows, excluding the header, as its input records. The existing `ran_at` field groups stage logs for each run; no database column is needed.
 
 Pipeline and delivery timestamps remain stored in UTC for consistent ordering, but the UI displays them in Philippine time (PHT, UTC+8) using a 12-hour clock with AM/PM.
 

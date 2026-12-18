@@ -58,11 +58,11 @@
     } else if (csvReady && hasSeminar) {
       setStepState(stepThree, hasInvalidRows ? "Ready with row warnings" : "Ready", hasInvalidRows ? "warning" : "ready");
     } else if (!csvReady && file.files.length) {
-      setStepState(stepThree, "Check the CSV", "pending");
+      setStepState(stepThree, "Check the attendee file", "pending");
     } else if (!hasSeminar) {
       setStepState(stepThree, "Choose a seminar", "pending");
     } else {
-      setStepState(stepThree, "Upload a CSV", "pending");
+      setStepState(stepThree, "Upload an attendee file", "pending");
     }
   }
 
@@ -75,8 +75,8 @@
 
     if (!selectedFile) {
       fileInfo.textContent = "No file selected";
-      summary.textContent = "Upload a CSV and choose a seminar to continue.";
-      setStepState(stepOne, "Waiting for CSV", "pending");
+      summary.textContent = "Upload a CSV or Excel file and choose a seminar to continue.";
+      setStepState(stepOne, "Waiting for file", "pending");
       updateReadiness();
       return;
     }
@@ -84,14 +84,14 @@
     fileInfo.textContent = `${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
     if (selectedFile.size > 1_000_000) {
       fileInfo.textContent += " - Maximum file size is 1 MB.";
-      summary.textContent = "Choose a smaller CSV file.";
+      summary.textContent = "Choose a smaller attendee file.";
       setStepState(stepOne, "File is too large", "error");
       updateReadiness();
       return;
     }
 
-    setStepState(stepOne, "Checking CSV...", "pending");
-    summary.textContent = "Checking the CSV for valid attendee rows...";
+    setStepState(stepOne, "Checking file...", "pending");
+    summary.textContent = "Checking the file for valid attendee rows...";
     updateReadiness();
 
     try {
@@ -108,7 +108,7 @@
           : "The server returned an unreadable validation response.");
       }
       if (!response.ok) {
-        throw new Error(result.error || "The CSV could not be validated.");
+        throw new Error(result.error || "The attendee file could not be validated.");
       }
       if (!Number.isInteger(result.total) || !Number.isInteger(result.invalid)) {
         throw new Error("The server returned unexpected validation results.");
@@ -124,17 +124,17 @@
         summary.textContent = hasInvalidRows
           ? `${validLabel}, ${invalidLabel}. Invalid rows will be skipped.`
           : `${validLabel} ready for certificate generation.`;
-        setStepState(stepOne, hasInvalidRows ? "CSV ready with warnings" : "CSV ready", hasInvalidRows ? "warning" : "ready");
+        setStepState(stepOne, hasInvalidRows ? "File ready with warnings" : "File ready", hasInvalidRows ? "warning" : "ready");
       } else {
-        summary.textContent = "No valid attendee rows were found. Check the CSV and try again.";
+        summary.textContent = "No valid attendee rows were found. Check the file and try again.";
         setStepState(stepOne, "No valid attendees", "error");
       }
     } catch (error) {
       if (run !== validationRun) return;
       summary.textContent = error instanceof Error
-        ? `CSV check failed: ${error.message}`
-        : "CSV check failed. Please try again.";
-      setStepState(stepOne, "Could not validate CSV", "error");
+        ? `File check failed: ${error.message}`
+        : "File check failed. Please try again.";
+      setStepState(stepOne, "Could not validate file", "error");
     }
 
     updateReadiness();
@@ -203,7 +203,7 @@
     setStepState(stepThree, "Generating certificates...", "pending");
     generate.disabled = true;
     progress.value = 0;
-    summary.textContent = "Uploading the CSV and generating certificates...";
+    summary.textContent = "Uploading the attendee file and generating certificates...";
 
     const request = new XMLHttpRequest();
     let progressTimer = null;
