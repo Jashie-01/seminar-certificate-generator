@@ -28,6 +28,12 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .generator-step-state[data-state=error]{background:#fee2e2;color:#991b1b}
 .generator-drop small{display:block;margin:.5rem 0;color:#475569}
 .generator-file-info{margin:.75rem 0 0;color:#475569}
+.csv-formatter-results{margin-top:1rem;padding:1rem;border:1px solid var(--line);border-radius:8px;background:#f9fafb}
+.csv-formatter-results h3{margin:0 0 .4rem}
+.csv-formatter-results p{margin:.25rem 0;color:#475569}
+.csv-formatter-results ul{margin:.5rem 0;padding-left:1.25rem}
+.csv-formatter-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.csv-formatter-message{color:#991b1b!important}
 .generator-placeholder-buttons{display:flex;flex-wrap:wrap;gap:.4rem}
 .generator-signatories{min-width:0;margin:1rem 0 0;padding:.75rem 1rem 1rem;border:1px solid var(--line);border-radius:8px}
 .generator-signatories legend{padding:0 .4rem;font-weight:600}
@@ -42,7 +48,7 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .generator-actions{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 #generate:disabled{opacity:.55;cursor:not-allowed}
 .generator-step progress{margin-top:1rem}
-@media(max-width:640px){.generator-step-header{flex-direction:column}.generator-step-tools{justify-content:flex-start}.generator-signatory-grid{grid-template-columns:1fr}.generator-actions{flex-direction:column;align-items:stretch}.generator-actions a{text-align:center}.generator-actions button{width:100%}}
+@media(max-width:640px){.generator-step-header{flex-direction:column}.generator-step-tools{justify-content:flex-start}.generator-signatory-grid{grid-template-columns:1fr}.generator-actions{flex-direction:column;align-items:stretch}.generator-actions a{text-align:center}.generator-actions button{width:100%}.csv-formatter-actions{flex-direction:column}.csv-formatter-actions button{width:100%}}
 .participants-heading .btn{white-space:nowrap}
 .participants-heading-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem}
 .participant-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:.75rem 0 1rem}

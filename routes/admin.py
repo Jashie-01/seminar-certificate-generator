@@ -11,6 +11,7 @@ from services.certificate import (
     make_pdf,
     signatories_from_record,
 )
+from services.csv_formatter import CsvFormatError, CsvFormatter
 from services.mailer import deliver, send_password_setup
 from services.password_setup import issue_password_setup_token
 from services.signatures import (
@@ -232,6 +233,19 @@ def init(app):
         except (PipelineError, UnicodeDecodeError) as exc:
             return jsonify(error=str(exc)), 400
         return jsonify(total=len(rows), invalid=len(stage.errors))
+
+    @app.post("/admin/format")
+    @admin_only
+    def format_csv():
+        uploaded_file = request.files.get("file")
+        if uploaded_file is None:
+            return jsonify(error="Choose a CSV file to format."), 400
+        try:
+            text = uploaded_file.read().decode("utf-8-sig")
+            result = CsvFormatter().format(text)
+        except (CsvFormatError, UnicodeDecodeError) as exc:
+            return jsonify(error=str(exc)), 400
+        return jsonify(result)
 
     @app.route("/admin/preview")
     @admin_only

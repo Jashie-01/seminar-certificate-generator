@@ -16,14 +16,24 @@
       <div class="generator-step-tools">
         <span id="step-1-state" class="generator-step-state" data-state="pending">Waiting for CSV</span>
         <a class="btn ghost" href="/static/downloads/attendee-template.csv" download="sertipy-attendee-template.csv">Download CSV template</a>
+        <button id="format-csv" type="button" class="ghost">Format CSV</button>
       </div>
     </div>
     <label id="drop" class="generator-drop">
       Drop your CSV here, or browse
-      <small>Columns: name, email, organization. Max 1 MB</small>
+      <small>Columns: name, email, organization, student_id. Max 1 MB</small>
       <input id="file" type="file" name="file" accept=".csv" required>
     </label>
     <p id="info" class="generator-file-info">No file selected</p>
+    <section id="formatter-results" class="csv-formatter-results" aria-live="polite" hidden>
+      <h3>Formatting results</h3>
+      <p id="formatter-summary"></p>
+      <ul id="formatter-changes"></ul>
+      <div class="csv-formatter-actions">
+        <button id="download-formatted-csv" type="button" class="ghost">Download formatted CSV</button>
+        <button id="use-formatted-csv" type="button">Use formatted file</button>
+      </div>
+    </section>
   </section>
 
   <section class="box generator-step" aria-labelledby="step-2-title">
@@ -122,4 +132,5 @@
 
 {% block scripts %}
 <script src="/static/js/upload.js" defer></script>
+<script src="/static/js/formatter.js" defer></script>
 {% endblock %}
