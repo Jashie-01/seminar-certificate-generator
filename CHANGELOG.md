@@ -7,7 +7,6 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
-- Added an admin CSV formatter with delimiter detection, header cleanup, name/email normalization, blank and duplicate-email removal, and canonical `name,email,organization,student_id` output; includes download/reuse controls and unit tests.
 - Added an on-demand Certificate of Appearance download for participants alongside each issued participation certificate, with attendance wording and participant access tests.
 - Added a participant signature board with mouse, touchpad, and touch drawing; signatures are stored in SQLite and included in certificate previews and downloads.
 - Added a circular Back to top control to the landing, Architecture, and Compare pages and the standalone Architecture document.
@@ -51,7 +50,6 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
-- Updated the attendee CSV template to contain only the canonical `name,email,organization,student_id` headers, without a sample attendee row.
 - Replaced participant-owned signature capture with an admin-only signature manager for organizers and designated signatories; PDFs match saved PNGs to printed names and place them above the corresponding signatory.
 - Updated the README, Compare page, test summary, and engineered test screenshot to the latest 83-test passing run.
 - Replaced the README and Compare page test screenshots and test-results summary with the team's latest 82-test passing run.
