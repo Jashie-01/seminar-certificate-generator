@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="box participant-page-card seminar-directory-shell"
+         aria-labelledby="applications-heading">
+  <div class="seminar-directory-heading directory-page-heading">
+    <h1 id="applications-heading">My applications</h1>
+  </div>
+  {% if applications %}
+  <div data-live-search-list data-search-label="applications">
+    <div class="directory-search-controls">
+      <input type="search" data-live-search-input
+             placeholder="Search seminars or organizations"
+             aria-label="Search applications by seminar or organization"
+             aria-describedby="application-search-status">
+      <select data-live-search-filter="status"
+              aria-label="Filter applications by status"
+              aria-describedby="application-search-status">
+        <option value="">All statuses</option>
+        <option value="pending">Pending</option>
+        <option value="approved">Approved</option>
+        <option value="rejected">Not accepted</option>
+      </select>
+    </div>
+    <p id="application-search-status" class="directory-search-status"
+       data-live-search-status aria-live="polite">
+      Showing {{ applications|length }} of {{ applications|length }} applications
+    </p>
+    <div class="seminar-directory-grid directory-results-scroll" role="region"
+         aria-label="Your seminar applications" tabindex="0" data-live-search-items>
+      {% for application in applications %}
+      <article class="seminar-directory-card" data-live-search-item
+               data-search="{{ application.title }} {{ application.organization_name or '' }}"
+               data-status="{{ application.status }}">
+        <div class="seminar-card-heading">
+          {% if application.status == 'pending' %}
+          <span class="seminar-card-status seminar-card-status--pending">Application pending</span>
+          {% elif application.status == 'approved' %}
+          <span class="seminar-card-status seminar-card-status--open">Application approved</span>
+          {% else %}
+          <span class="seminar-card-status seminar-card-status--closed">Application not accepted</span>
+          {% endif %}
+          <span class="seminar-card-hours">{{ application.hours|int }} hours</span>
+        </div>
+        <h2>{{ application.title }}</h2>
+        {% if application.organization_name %}
+        <p class="seminar-card-host">
+          Hosted by
+          <a href="/organizations/{{ application.organization_id }}">
+            {{ application.organization_name }}
+          </a>
+        </p>
+        {% endif %}
+        <div class="seminar-card-date">
+          <span>Date and time</span>
+          <time datetime="{{ application.date }}{% if application.start_time %}T{{ application.start_time }}{% endif %}">
+            {{ application.date }}{% if application.start_time %} · {{ application.start_time|seminar_time }} PHT{% endif %}
+          </time>
+        </div>
+        <div class="seminar-card-actions">
+          <a class="btn ghost" href="/seminars/{{ application.seminar_id }}/apply">
+            View application
+          </a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <p class="organization-empty directory-search-empty" data-live-search-empty hidden>
+      No applications match your search or filters.
+    </p>
+  </div>
+  {% else %}
+  <p class="organization-empty">You have not applied to any seminars yet.</p>
+  <a class="btn" href="/seminars">Browse seminars</a>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/directory-search.js" defer></script>
+{% endblock %}

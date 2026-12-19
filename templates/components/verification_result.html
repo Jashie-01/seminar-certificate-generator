@@ -8,7 +8,16 @@
   <span class="visually-hidden">Certificate verified.</span>
   <span>{{ cert.name }} attended {{ cert.title }} on {{ cert.date }}.</span>
   {% if verified_organization %}
-  <span class="verified-organization-result">{{ 'Verified seminar host' if verified_organization_is_host else 'Participant organization verified' }}:
+  <span class="verified-organization-result">
+    <span class="verified-check" role="img"
+          aria-label="{{ 'Verified seminar host' if verified_organization_is_host else 'Participant organization verified' }}"
+          title="{{ 'Verified seminar host' if verified_organization_is_host else 'Participant organization verified' }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <path d="m5 12 4 4L19 6"/>
+      </svg>
+    </span>
     <a href="/organizations/{{ verified_organization.id }}">{{ verified_organization.name }}</a>
   </span>
   {% endif %}

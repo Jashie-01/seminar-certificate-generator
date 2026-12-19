@@ -20,6 +20,7 @@ Intended users are seminar administrators, verified organization representatives
 
 - Admin login, profile, organization management, and pipeline monitoring. Verified organizations manage events, use the Batch Generator, and review their own delivery logs.
 - Public organization applications with manual admin approval, public verified profiles, and a verified-organization label on certificate verification pages.
+- Public Seminars directory lists all seminars from verified organizations and shows whether applications are open.
 - Verified organization accounts can create seminars, review applications, record attendance, and issue certificates directly using the Batch Generator for completed seminars.
 - Organizations can also upload a participant CSV for one of their completed seminars, customize certificate wording and signatories, then generate and email certificates directly. The generator is unavailable to administrators and cannot access another organization's seminars.
 - Organization accounts have a Participants page with applicant names, email addresses, application statuses, certificates, unique-participant totals, and totals by seminar.
@@ -28,11 +29,12 @@ Intended users are seminar administrators, verified organization representatives
 - Participants without accounts can create one while applying to an active seminar; applications remain pending until the hosting organization reviews them.
 - CSV acquisition, validation, cleanup, certificate processing, SQLite storage, and a logged Serve stage.
 - PDF certificates with unique codes, QR verification, and self-hosted Inter fonts.
+- Certificates use organizer-provided signatories; participant accounts do not collect signatures.
 - Brevo HTTP email delivery, organization-scoped delivery logs, and retry actions. Organization-generated certificates become visible to participants only after successful email delivery; email is simulated when sandbox mode is enabled.
 - Participant password setup, profiles, certificate previews, and PDF downloads.
 - Public certificate verification and a JSON API used by the verification page.
 - Responsive Architecture and Compare pages.
-- Twenty seeded admin accounts and twenty participant accounts, plus sample records in the main tables. Local debug builds include a Microsoft Azure (Demo) Organization login (`microsoft.azure@example.com`) and seminar; deployed organization accounts are created when an administrator approves an organization application.
+- Twenty seeded admin accounts, twenty participant accounts, and twenty-one organizer accounts, including Microsoft Azure (Demo). Azure owns the seeded historical seminars, participant applications, certificates, and delivery logs so its organizer pages have realistic sample data. Local debug builds include sample-login shortcuts; on Render, seeded organizer accounts use `SEED_PARTICIPANT_PASSWORD`.
 
 Seeded participant names are synthetic, use reserved `example.com` emails, and are not real registrants. Two additional seminar rows are clearly labeled inactive reference samples; they have no host organization, applicants, or certificates. Their public listings were checked on December 15, 2026:
 
@@ -104,14 +106,16 @@ flowchart TD
 
 The system is organized into `routes/`, `pipeline/`, `models/`, `services/`, `templates/`, `static/`, `tests/`, `scripts/`, `data/`, and `docs/`. Organizations apply at `/organizations/apply`; an administrator reviews each application and emails the approved contact a secure account setup link. Only administrator-approved organizations appear in the public directory and receive a badge on their public profile and hosted seminar certificate verification pages. A name alone never grants trusted status. Verified organization representatives use `/organization/dashboard` to create and activate seminars, review attendee applications, mark the seminar complete, and record attendance. They use `/organization/generator` to generate and deliver certificates, and `/organization/logs` to review and retry deliveries for seminars they own. People without an account create one from the seminar application form. Admins can add or rename organizations from `/admin/organizations`; renaming updates participant affiliations, while deleting an organization with seminars is blocked to preserve its records. Existing participant organization names are added as unverified records when the admin page is opened. Historical certificate-request rows remain in SQLite, but the request workflow and its pages have been retired. Render's free-tier filesystem is ephemeral, so the deployed SQLite database is for demonstration data, not durable participant records.
 
+Participants can optionally add a Student/Member ID in their profile or while creating an account from a seminar application. Organizers see it on applicant records and completed-participant CSV exports; admins can access it through `GET /api/participants`. The pipeline also accepts the optional `student_member_id` CSV column.
+
 ## Pipeline
 
 Run the six `PipelineStage` subclasses in order with `python -m pipeline.run`. Each stage records input count, output count, errors, status, and elapsed time.
 
 | Stage | Input | Output |
 | --- | --- | --- |
-| Acquire | CSV text with `name` and `email` columns | List of row dictionaries |
-| Validate | Acquired rows | Rows with required fields and valid email; rejected row reasons are logged |
+| Acquire | CSV text with `name` and `email`; optional `student_member_id` and `organization` columns | List of row dictionaries |
+| Validate | Acquired rows | Rows with required fields, valid email, and a student/member ID of at most 100 characters; rejected row reasons are logged |
 | Clean | Valid rows | Normalized `Participant` objects with duplicate email addresses removed |
 | Process | Clean participants and seminar ID | `Certificate` objects with unique codes |
 | Store | Processed certificates | New participant/certificate records persisted in SQLite |
@@ -149,7 +153,7 @@ All responses are JSON except the successful DELETE response, which is empty. Er
 | DELETE `/api/seminars/<id>` | Delete seminar | None | Empty response (204) | Admin |
 | GET `/api/certificates` | List certificates for admin management | None | `[{"code":"CERT-2026-SAMPLE01","name":"Juan dela Cruz","email":"participant1@example.com","title":"Python Seminar 1","date":"2026-11-01","hours":4}]` | Admin |
 | GET `/api/certificates/<code>` | Public certificate verification; does not return email | None | `{"code":"CERT-2026-SAMPLE01","name":"Juan dela Cruz","title":"Python Seminar 1","date":"2026-11-01","hours":4}` | Public |
-| GET `/api/participants` | List participant accounts | None | `[{"id":21,"name":"Juan dela Cruz","email":"participant1@example.com","role":"participant","active":1}]` | Admin |
+| GET `/api/participants` | List participant accounts | None | `[{"id":21,"name":"Juan dela Cruz","email":"participant1@example.com","student_member_id":"PSU-2042","role":"participant","active":1}]` | Admin |
 
 POST/PUT fields are validated server-side. Unknown certificate/seminar IDs return 404; invalid seminar input returns 400.
 
@@ -184,7 +188,7 @@ python -m pipeline.run
 flask --app app run --port 8000 --debug
 ```
 
-The local demo accounts are `admin1@example.com`, `participant1@example.com`, and `microsoft.azure@example.com`, all with test-only password `Test1234!`. These use reserved `example.com` addresses. Do not reuse these credentials on a public deployment. The app seeds sample data on startup when the database needs it.
+The local demo accounts include `admin1@example.com`, `participant1@example.com`, `organizer01@example.com`, and `microsoft.azure@example.com`, all with test-only password `Test1234!`. The sample organizers use reserved `example.com` addresses and each owns a verified organization profile with upcoming seminars. Do not reuse these credentials on a public deployment. The app seeds sample data on startup when the database needs it.
 
 ## Environment variables
 
@@ -194,7 +198,7 @@ Copy `.env.example` to `.env`. Never commit `.env` or real credentials.
 | --- | --- |
 | `SECRET_KEY` | Flask session signing; required on Render |
 | `SEED_ADMIN_PASSWORD` | Password for deployed sample admin accounts |
-| `SEED_PARTICIPANT_PASSWORD` | Password for deployed sample participant accounts |
+| `SEED_PARTICIPANT_PASSWORD` | Password for deployed sample participant and organizer accounts |
 | `BREVO_API_KEY` | Brevo API credential |
 | `SENDER_EMAIL` | Verified Brevo sender address |
 | `PUBLIC_BASE_URL` | Public URL for password setup and certificate links; Render may provide `RENDER_EXTERNAL_URL` |
@@ -228,13 +232,18 @@ Seeded sample counts:
 | --- | ---: |
 | Admin users | 20 |
 | Participant users | 20 |
-| Seminars | 20 |
+| Organizer users | 20 |
+| Sample organizations | 20 |
+| Organization-hosted seminars | 40 (2 per organization) |
+| Unassigned sample seminars | 20 |
+| Reference seminar examples | 2 |
+| Local demo organization and seminar | 1 each (default local setup only) |
 | Certificates | 20 |
 | Delivery records | 20 |
 | Pipeline stage-log records | 24 (4 runs x 6 stages) |
 | Raw CSV participant rows | 23 |
 
-All sample passwords are stored as hashes. Local test accounts use the credentials listed above; deployed seed passwords come from environment variables. The sample CSV is [data/raw/participants.csv](./data/raw/participants.csv).
+All sample passwords are stored as hashes. Local test accounts use the credentials listed above; deployed organizer accounts use `SEED_PARTICIPANT_PASSWORD`. The sample CSV is [data/raw/participants.csv](./data/raw/participants.csv).
 
 ## Testing
 

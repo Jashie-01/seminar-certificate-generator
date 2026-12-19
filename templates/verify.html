@@ -7,7 +7,6 @@
     {% if not admin_verify_page %}
     <div class="section-heading">
       <h2>Verify a certificate</h2>
-      <p>Enter the unique certificate code to check its validity.</p>
     </div>
     {% endif %}
 
@@ -32,8 +31,4 @@
     {% include "components/verification_result.html" %}
   </div>
 </section>
-{% endblock %}
-
-{% block scripts %}
-<script src="/static/landing.js" defer></script>
 {% endblock %}

@@ -1,21 +1,47 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="organization-public-page" aria-labelledby="organizations-heading">
-  <div class="section-heading">
+<section class="box participant-page-card organization-directory-shell"
+         aria-labelledby="organizations-heading">
+  <div class="section-heading directory-page-heading">
     <h1 id="organizations-heading">Verified organizations</h1>
-    <p>These organizations have been reviewed and approved by a SertiPy administrator.</p>
   </div>
   {% if organizations %}
-  <div class="verified-organizations-grid">
-    {% for organization in organizations %}
-    <article class="verified-organization-card">
-      <span class="verified-badge">Verified organization</span>
-      <h2>{{ organization.name }}</h2>
-      <p>{{ organization.participant_count }} participant{{ '' if organization.participant_count == 1 else 's' }} with this affiliation</p>
-      <a class="btn" href="/organizations/{{ organization.id }}">View organization</a>
-    </article>
-    {% endfor %}
+  <div data-live-search-list data-search-label="organizations">
+    <div class="directory-search-controls">
+      <input type="search" data-live-search-input
+             placeholder="Search organizations"
+             aria-label="Search organizations by name"
+             aria-describedby="organization-search-status">
+    </div>
+    <p id="organization-search-status" class="directory-search-status"
+       data-live-search-status aria-live="polite">
+      Showing {{ organizations|length }} of {{ organizations|length }} organizations
+    </p>
+    <div class="verified-organizations-grid directory-results-scroll" role="region"
+         aria-label="Verified organization cards" tabindex="0" data-live-search-items>
+      {% for organization in organizations %}
+      <article class="verified-organization-card" data-live-search-item
+               data-search="{{ organization.name }}">
+        <h2>
+          {{ organization.name }}
+          <span class="verified-check" role="img" aria-label="Verified organization"
+                title="Verified organization">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+              <path d="m5 12 4 4L19 6"/>
+            </svg>
+          </span>
+        </h2>
+        <p>{{ organization.participant_count }} participant{{ '' if organization.participant_count == 1 else 's' }} with this affiliation</p>
+        <a class="btn" href="/organizations/{{ organization.id }}">View organization</a>
+      </article>
+      {% endfor %}
+    </div>
+    <p class="organization-empty directory-search-empty" data-live-search-empty hidden>
+      No organizations match your search.
+    </p>
   </div>
   {% else %}
   <p class="organization-empty">No organizations have been verified yet.</p>
@@ -26,4 +52,8 @@
   </p>
   {% endif %}
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/directory-search.js" defer></script>
 {% endblock %}

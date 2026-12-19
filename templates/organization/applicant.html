@@ -15,6 +15,7 @@
     <h2 id="application-details-heading">Application details</h2>
     <dl class="organization-applicant-details">
       <div><dt>Email</dt><dd><a href="mailto:{{ application.email }}">{{ application.email }}</a></dd></div>
+      <div><dt>Student/Member ID</dt><dd>{{ application.student_member_id or 'Not provided' }}</dd></div>
       <div><dt>Organization affiliation</dt><dd>{{ application.college or 'Not provided' }}</dd></div>
       <div><dt>Account created</dt><dd>{{ application.created }}</dd></div>
       <div><dt>Applied to</dt><dd>{{ application.seminar_title }} · {{ application.seminar_date }}</dd></div>

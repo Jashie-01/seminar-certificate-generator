@@ -3,7 +3,9 @@
 {% set org_user = g.user and g.user.role == 'organization' %}
 {% set participant_links = [
   ('/', 'Dashboard'),
+  ('/seminars', 'Seminars'),
   ('/organizations', 'Organizations'),
+  ('/applications', 'My Applications'),
   ('/certificates', 'My Certificates'),
   ('/verify', 'Verify Code'),
   ('/profile', 'Profile')
@@ -90,6 +92,7 @@
         <a href="#how-it-works">How it works</a>
         <a href="#about">About</a>
         <a href="#contact">Contact</a>
+        <a href="/seminars">Seminars</a>
         <a href="/organizations">Verified organizations</a>
         <a href="/verify">Verify a certificate</a>
       </nav>
@@ -109,6 +112,7 @@
       {% else %}
       <nav id="landing-nav" class="landing-nav public-nav" aria-label="Main navigation">
         <a href="/">Home</a>
+        <a href="/seminars">Seminars</a>
         <a href="/organizations">Verified organizations</a>
         <a href="/verify">Verify a certificate</a>
       </nav>
@@ -135,8 +139,7 @@
         ('/organization/dashboard', 'Events'),
         ('/organization/participants', 'Participants'),
         ('/organization/logs', 'Delivery Logs'),
-        ('/organization/generator', 'Batch Generator'),
-        ('/organization/seminars/new', 'Create seminar')
+        ('/organization/generator', 'Batch Generator')
         ] if org_user else participant_links %}
 
     {% if adm %}
@@ -261,8 +264,11 @@
     </a>
     {% endif %}
 
-    {% if view in ['architecture', 'compare'] %}
+    {% if view in ['architecture', 'compare', 'seminar_application', 'organization_profile'] %}
     <script src="/static/project.js" defer></script>
+    {% endif %}
+    {% if not adm and not org_user and view not in ['login', 'architecture', 'compare'] %}
+    <script src="/static/landing.js" defer></script>
     {% endif %}
     {% block scripts %}{% endblock %}
 

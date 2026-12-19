@@ -54,6 +54,7 @@
           <p class="organization-applicant-seminar">{{ application.seminar_title }}</p>
           <h3>{{ application.name }}</h3>
           <p><a href="mailto:{{ application.email }}">{{ application.email }}</a></p>
+          <p>Student/Member ID: {{ application.student_member_id or 'Not provided' }}</p>
           <p>Applied {{ application.applied_at|philippines_time }}</p>
           {% if application.certificate_code %}
           <p>Certificate issued: <a href="/verify?code={{ application.certificate_code }}">{{ application.certificate_code }}</a></p>

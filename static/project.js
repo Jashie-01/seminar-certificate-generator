@@ -1,7 +1,17 @@
 (() => {
   const themeButtons = document.querySelectorAll("[data-theme-toggle]");
+  const historyBackLinks = document.querySelectorAll("[data-history-back]");
   const storageKey = "sertipy-project-theme";
   const root = document.documentElement;
+
+  historyBackLinks.forEach((link) => {
+    link.addEventListener("click", (event) => {
+      if (window.history.length > 1) {
+        event.preventDefault();
+        window.history.back();
+      }
+    });
+  });
 
   const updateThemeButtons = () => {
     const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";

@@ -2,10 +2,22 @@
 
 {% block content %}
 <section class="organization-public-page" aria-labelledby="organization-profile-heading">
+  <div class="organization-profile-actions" role="group" aria-label="Organization profile actions">
+    <a class="btn public-seminar-back" href="/organizations" data-history-back>Back</a>
+    <a class="btn ghost" href="/organizations">Browse verified organizations</a>
+  </div>
   <article class="verified-organization-profile">
-    <span class="verified-badge">Verified organization</span>
-    <h1 id="organization-profile-heading">{{ organization.name }}</h1>
-    <p>SertiPy administrators have reviewed and approved this organization.</p>
+    <h1 id="organization-profile-heading">
+      {{ organization.name }}
+      <span class="verified-check" role="img" aria-label="Verified organization"
+            title="Verified organization">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <path d="m5 12 4 4L19 6"/>
+        </svg>
+      </span>
+    </h1>
     <p>{{ organization.participant_count }} participant{{ '' if organization.participant_count == 1 else 's' }} currently list this affiliation.</p>
     <h2>Active seminars</h2>
     {% if seminars %}
@@ -13,16 +25,26 @@
       {% for seminar in seminars %}
       <article class="organization-seminar-card">
         <h3>{{ seminar.title }}</h3>
-        <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time }} PHT{% endif %}</p>
+        <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time|seminar_time }} PHT{% endif %}</p>
         <p>{{ seminar.hours|int }} hours</p>
+        {% if seminar.application_status == 'pending' %}
+        <span class="seminar-card-status seminar-card-status--pending">Application pending</span>
+        {% elif seminar.application_status == 'approved' %}
+        <span class="seminar-card-status seminar-card-status--open">Application approved</span>
+        {% elif seminar.application_status %}
+        <span class="seminar-card-status seminar-card-status--closed">Application not accepted</span>
+        {% endif %}
+        {% if seminar.application_status %}
+        <a class="btn ghost" href="/seminars/{{ seminar.id }}/apply">View application</a>
+        {% else %}
         <a class="btn" href="/seminars/{{ seminar.id }}/apply">Apply to seminar</a>
+        {% endif %}
       </article>
       {% endfor %}
     </div>
     {% else %}
     <p>There are no active seminars accepting applications right now.</p>
     {% endif %}
-    <a href="/organizations">Browse verified organizations</a>
   </article>
 </section>
 {% endblock %}

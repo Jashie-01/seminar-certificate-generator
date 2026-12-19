@@ -1,10 +1,16 @@
 {% extends "base.html" %}
 
 {% block content %}
+<a class="btn public-seminar-back" href="/organizations/{{ seminar.organization_id }}" data-history-back>Back</a>
 <section class="box public-seminar-application" aria-labelledby="seminar-application-heading">
-  <p><a href="/organizations/{{ seminar.organization_id }}">Back to {{ seminar.organization_name }}</a></p>
-  <h1 id="seminar-application-heading">Apply to {{ seminar.title }}</h1>
-  <p>{{ seminar.organization_name }} · {{ seminar.date }} · {{ seminar.start_time }} PHT · {{ seminar.hours|int }} hours</p>
+  <div class="public-form-heading">
+    <h1 id="seminar-application-heading">Apply to {{ seminar.title }}</h1>
+    <p class="public-form-meta">
+      <a href="/organizations/{{ seminar.organization_id }}">{{ seminar.organization_name }}</a>
+      · {{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time|seminar_time }} PHT{% endif %}
+      · {{ seminar.hours|int }} hours
+    </p>
+  </div>
 
   {% if existing_application %}
     {% if existing_application.status == 'pending' %}
@@ -21,20 +27,29 @@
     <button type="submit">Submit application</button>
   </form>
   {% else %}
-  <p>New to SertiPy? Create your participant account here and your application will be submitted at the same time.</p>
-  <form method="post" action="/seminars/{{ seminar.id }}/apply" class="seminar-signup-form">
+  <p class="public-form-intro">New to SertiPy? Create your participant account here and your application will be submitted at the same time.</p>
+  <form method="post" action="/seminars/{{ seminar.id }}/apply" class="public-form-grid seminar-signup-form">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <label class="field-label" for="applicant-name">Full name</label>
-    <input id="applicant-name" name="name" maxlength="120" autocomplete="name" required>
-    <label class="field-label" for="applicant-email">Email address</label>
-    <input id="applicant-email" type="email" name="email" maxlength="254" autocomplete="email" required>
-    <label class="field-label" for="applicant-password">Create password</label>
-    <input id="applicant-password" type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
-    <label class="field-label" for="applicant-confirm-password">Confirm password</label>
-    <input id="applicant-confirm-password" type="password" name="confirm_password" minlength="8" maxlength="128" autocomplete="new-password" required>
-    <button type="submit">Create account and apply</button>
+    <label class="field-label public-form-field" for="applicant-name">Full name
+      <input id="applicant-name" name="name" maxlength="120" autocomplete="name" required>
+    </label>
+    <label class="field-label public-form-field" for="applicant-email">Email address
+      <input id="applicant-email" type="email" name="email" maxlength="254" autocomplete="email" required>
+    </label>
+    <label class="field-label public-form-field public-form-field--wide" for="applicant-student-member-id">Student/Member ID (optional)
+      <input id="applicant-student-member-id" name="student_member_id" maxlength="100" autocomplete="off">
+    </label>
+    <label class="field-label public-form-field" for="applicant-password">Create password
+      <input id="applicant-password" type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+    </label>
+    <label class="field-label public-form-field" for="applicant-confirm-password">Confirm password
+      <input id="applicant-confirm-password" type="password" name="confirm_password" minlength="8" maxlength="128" autocomplete="new-password" required>
+    </label>
+    <div class="public-form-actions">
+      <button type="submit">Create account and apply</button>
+    </div>
   </form>
-  <p>Already have an account? <a href="/login?next=/seminars/{{ seminar.id }}/apply">Log in to apply</a>.</p>
+  <p class="public-form-afterword">Already have an account? <a href="/login?next=/seminars/{{ seminar.id }}/apply">Log in to apply</a>.</p>
   {% endif %}
 </section>
 {% endblock %}

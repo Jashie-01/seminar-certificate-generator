@@ -47,16 +47,6 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .generator-step progress{margin-top:1rem}
 @media(max-width:640px){.generator-step-header{flex-direction:column}.generator-step-tools{justify-content:flex-start}.generator-signatory-grid{grid-template-columns:1fr}.generator-actions{flex-direction:column;align-items:stretch}.generator-actions a{text-align:center}.generator-actions button{width:100%}}
 .participants-heading .btn{white-space:nowrap}
-#participant-signature-pad{width:100%;max-width:600px;height:auto;border:1px solid #cbd5e1;border-radius:8px;background:#fff;touch-action:none}
-.participant-signature-pad-wrap{width:min(100%,600px);margin-inline:auto}
-.participant-signature-actions{display:flex;align-items:center;justify-content:flex-end;gap:.5rem;width:min(100%,600px);margin:.75rem auto 0}
-.participant-signature-save-form{margin:0}
-.signature-required-dialog{width:min(30rem,calc(100% - 2rem));border:0;border-radius:12px;padding:0;box-shadow:0 20px 60px rgba(15,23,42,.35)}
-.signature-required-dialog::backdrop{background:rgba(15,23,42,.55)}
-.signature-required-dialog-content{padding:1.5rem}
-.signature-required-dialog-content h2{margin-top:0}
-.signature-required-dialog-actions{display:flex;justify-content:flex-end;gap:.75rem;margin-top:1.25rem}
-.saved-participant-signature{display:block;width:min(300px,100%);max-height:90px;object-fit:contain;border:1px solid #e5e7eb;border-radius:8px;background:#fff}
 .participants-heading-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem}
 .certificate-request-queue{margin:0 0 1.25rem}
 .certificate-request-queue>h2{margin-bottom:.75rem}
@@ -136,6 +126,9 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .organization-management-card,.organization-applicant-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border:1px solid var(--line);border-radius:8px;background:#fff}
 .organization-card-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.5rem}
 .organization-calendar{margin:1.25rem 0;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.organization-seminar-create{margin:1.25rem 0;padding:1rem;border:1px solid var(--line);border-radius:8px;background:#fff}
+.organization-seminar-create h2{margin:0 0 .25rem}
+.organization-seminar-create>p{margin:.25rem 0 .75rem;color:#475569}
 .organization-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.85rem 1rem;border-bottom:1px solid var(--line)}
 .organization-calendar-heading h2{margin:0}
 .organization-calendar-navigation{display:flex;gap:.5rem}
@@ -181,10 +174,9 @@ main{max-width:1180px;margin:auto;padding:1.25rem}a{color:var(--ink)}h2{font-siz
 .organization-applicant-details dd{margin:.25rem 0 0;overflow-wrap:anywhere}
 .organization-applicant-details a{overflow-wrap:anywhere}
 .organization-earned-certificate h3{margin:0;overflow-wrap:anywhere}
-.public-seminar-application{max-width:48rem;margin:0 auto}
+.public-seminar-back{display:inline-flex;align-items:center;max-width:100%;margin-bottom:.75rem;white-space:normal;text-align:left}
+.public-seminar-application{max-width:none;margin:0}
 .public-seminar-application h1{overflow-wrap:anywhere}
-.seminar-signup-form{max-width:32rem}
-.seminar-signup-form button{margin-top:1rem}
 .application-status-message{padding:.75rem 1rem;border:1px solid #bfdbfe;border-radius:8px;background:#eff6ff;color:#1e3a8a}
 @media(max-width:700px){.organization-event-datetime{grid-template-columns:1fr}}
 @media(max-width:700px){.organization-participant-summary{grid-template-columns:1fr}}

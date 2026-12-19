@@ -8,6 +8,8 @@ flowchart LR
 
 Acquire, Validate, Clean, Process, Store, and Serve are separate `PipelineStage` subclasses. `python -m pipeline.run` runs them in that order and logs records in, records out, errors, status, and elapsed time. Acquire counts CSV data rows, excluding the header, as its input records. The existing `ran_at` field groups stage logs for each run; no database column is needed.
 
+Participant CSV files require `name` and `email`. `student_member_id` and `organization` are optional; older files using `student_id` or `member_id` are also accepted. Student/member IDs are limited to 100 characters.
+
 Pipeline and delivery timestamps remain stored in UTC for consistent ordering, but the UI displays them in Philippine time (PHT, UTC+8) using a 12-hour clock with AM/PM.
 
 Serve reads back the certificates stored for the current run and returns their public record fields. The REST API and application pages also serve persisted data. Email delivery runs after the pipeline and is not a pipeline stage.

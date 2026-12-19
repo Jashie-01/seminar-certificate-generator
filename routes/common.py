@@ -1,10 +1,10 @@
 """Shared helpers for all routes."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time as datetime_time, timedelta, timezone
 from functools import wraps
 from flask import abort, current_app, g, jsonify, redirect, render_template, request, url_for
 
-CERTS = """SELECT c.code,u.name,u.id user_id,u.email,u.college AS organization,u.signature_data,
+CERTS = """SELECT c.code,u.name,u.id user_id,u.email,u.college AS organization,
  c.id cert_id,s.title,s.date,s.hours,s.template,
  s.organization_id AS host_organization_id,
  o.name AS host_organization,
@@ -13,6 +13,15 @@ CERTS = """SELECT c.code,u.name,u.id user_id,u.email,u.college AS organization,u
  LEFT JOIN organizations o ON o.id=s.organization_id"""
 
 PHILIPPINES_TIMEZONE = timezone(timedelta(hours=8), "PHT")
+
+
+def format_seminar_time(value):
+    if not value:
+        return ""
+    parsed_time = datetime_time.fromisoformat(str(value))
+    hour = parsed_time.hour % 12 or 12
+    period = "AM" if parsed_time.hour < 12 else "PM"
+    return f"{hour}:{parsed_time.minute:02d} {period}"
 
 
 def format_philippines_time(value):
@@ -110,6 +119,7 @@ PAGES = {
     "login": "auth",
     "password_setup": "password_setup",
     "dashboard": "participant/dashboard",
+    "applications": "participant/applications",
     "certificates": "participant/certificates",
     "participant_verify": "participant/verify",
     "profile": "participant/profile",
@@ -118,6 +128,7 @@ PAGES = {
     "organization_application": "organizations/apply",
     "organization_directory": "organizations",
     "organization_profile": "organizations/profile",
+    "seminar_directory": "seminars",
     "organization_dashboard": "organization/dashboard",
     "organization_applicant": "organization/applicant",
     "organization_participants": "organization/participants",

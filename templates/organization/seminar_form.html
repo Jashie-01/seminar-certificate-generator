@@ -2,36 +2,7 @@
 
 {% block content %}
 <section class="box organization-seminar-form-page">
-  <h1>{{ 'Edit seminar' if seminar else 'Create seminar' }}</h1>
-  <form method="post" class="organization-event-form">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <label class="field-label" for="organization-event-title">Seminar title</label>
-    <input id="organization-event-title" name="title" maxlength="160" value="{{ seminar.title if seminar else '' }}" required>
-
-    <div class="organization-event-datetime">
-      <div>
-        <label class="field-label" for="organization-event-date">Date</label>
-        <input id="organization-event-date" type="date" name="date" value="{{ seminar.date if seminar else '' }}" required>
-      </div>
-      <div>
-        <label class="field-label" for="organization-event-time">Start time (Philippines time)</label>
-        <input id="organization-event-time" type="time" name="start_time" value="{{ seminar.start_time if seminar else '' }}" required>
-      </div>
-      <div>
-        <label class="field-label" for="organization-event-hours">Duration (hours)</label>
-        <input id="organization-event-hours" type="number" step="any" min="0.1" max="100" name="hours" value="{{ seminar.hours if seminar else 4 }}" required>
-      </div>
-    </div>
-
-    <label class="organization-active-toggle">
-      <input type="checkbox" name="active" {% if seminar and seminar.active %}checked{% endif %}>
-      Accept applications for this seminar
-    </label>
-    <p class="organization-form-help">Only active seminars scheduled in the future appear on your public organization profile.</p>
-    <div class="organization-form-actions">
-      <a class="ghost btn" href="{{ '/organization/seminars/' ~ seminar.id if seminar else '/organization/dashboard' }}">Cancel</a>
-      <button type="submit">{{ 'Save changes' if seminar else 'Create seminar' }}</button>
-    </div>
-  </form>
+  <h1>Edit seminar</h1>
+  {% include "organization/_seminar_form.html" %}
 </section>
 {% endblock %}

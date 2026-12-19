@@ -73,7 +73,7 @@ class DatabaseMigrationTests(unittest.TestCase):
             }.issubset(columns)
         )
 
-    def test_existing_user_tables_drop_student_id_and_values(self):
+    def test_existing_user_tables_migrate_student_id_and_drop_signatures(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "legacy.db")
             legacy = sqlite3.connect(path)
@@ -81,13 +81,23 @@ class DatabaseMigrationTests(unittest.TestCase):
                 """CREATE TABLE users(
                     id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
                     password TEXT NOT NULL, role TEXT NOT NULL, student_id TEXT DEFAULT '',
-                    college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE
+                    college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE,
+                    signature_data TEXT NOT NULL DEFAULT ''
                 )"""
             )
             legacy.execute(
-                "INSERT INTO users(name,email,password,role,student_id,college) "
-                "VALUES(?,?,?,?,?,?)",
-                ("Ari Sample", "ari@example.com", "hash", "participant", "PSU-123", "PSU"),
+                """INSERT INTO users(
+                    name,email,password,role,student_id,college,signature_data
+                ) VALUES(?,?,?,?,?,?,?)""",
+                (
+                    "Ari Sample",
+                    "ari@example.com",
+                    "hash",
+                    "participant",
+                    "PSU-123",
+                    "PSU",
+                    "old-signature-data",
+                ),
             )
             legacy.commit()
             legacy.close()
@@ -95,18 +105,21 @@ class DatabaseMigrationTests(unittest.TestCase):
             con = connect(path)
             columns = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
             participant = con.execute(
-                "SELECT id,name,email,college,active FROM users WHERE email=?",
+                "SELECT id,name,email,college,active,student_member_id "
+                "FROM users WHERE email=?",
                 ("ari@example.com",),
             ).fetchone()
             con.close()
 
         self.assertNotIn("student_id", columns)
+        self.assertNotIn("signature_data", columns)
         self.assertEqual(participant["name"], "Ari Sample")
         self.assertEqual(participant["college"], "PSU")
         self.assertEqual(participant["active"], 1)
+        self.assertEqual(participant["student_member_id"], "PSU-123")
 
 class SeedTests(unittest.TestCase):
-    def test_local_seed_includes_a_future_demo_organization_seminar(self):
+    def test_seed_includes_a_future_microsoft_azure_seminar(self):
         con = connect(":memory:")
         with patch.dict(
             os.environ,
@@ -120,7 +133,10 @@ class SeedTests(unittest.TestCase):
         seminar = con.execute(
             """SELECT s.date,s.active,o.status,o.name,o.contact_email
             FROM seminars s JOIN organizations o ON o.id=s.organization_id
-            WHERE s.title='Local Demo Seminar'"""
+            WHERE o.contact_email='microsoft.azure@example.com'
+                AND s.active=1 AND s.date>=?
+            ORDER BY s.date LIMIT 1""",
+            (date.today().isoformat(),),
         ).fetchone()
         con.close()
 
@@ -130,6 +146,90 @@ class SeedTests(unittest.TestCase):
         self.assertEqual(seminar["status"], "verified")
         self.assertEqual(seminar["name"], "Microsoft Azure (Demo)")
         self.assertEqual(seminar["contact_email"], "microsoft.azure@example.com")
+
+    def test_seed_assigns_sample_participants_certificates_and_deliveries_to_azure(self):
+        con = connect(":memory:")
+        seed(con)
+        organization_id = con.execute(
+            "SELECT id FROM organizations WHERE contact_email=?",
+            ("microsoft.azure@example.com",),
+        ).fetchone()["id"]
+        counts = con.execute(
+            """SELECT
+                (SELECT COUNT(*) FROM seminar_applications a
+                 JOIN seminars s ON s.id=a.seminar_id
+                 WHERE s.organization_id=?) AS applications,
+                (SELECT COUNT(DISTINCT a.user_id) FROM seminar_applications a
+                 JOIN seminars s ON s.id=a.seminar_id
+                 WHERE s.organization_id=?) AS participants,
+                (SELECT COUNT(*) FROM certificates c
+                 JOIN seminars s ON s.id=c.seminar_id
+                 WHERE s.organization_id=?) AS certificates,
+                (SELECT COUNT(*) FROM deliveries d
+                 JOIN certificates c ON c.id=d.certificate_id
+                 JOIN seminars s ON s.id=c.seminar_id
+                 WHERE s.organization_id=?) AS deliveries""",
+            (organization_id,) * 4,
+        ).fetchone()
+        con.close()
+
+        self.assertGreaterEqual(counts["applications"], 20)
+        self.assertEqual(counts["participants"], 20)
+        self.assertEqual(counts["certificates"], 20)
+        self.assertEqual(counts["deliveries"], 20)
+
+    def test_seed_creates_repeatable_sample_organizations_and_hosted_seminars(self):
+        con = connect(":memory:")
+        with patch.dict(
+            os.environ,
+            {
+                "RENDER": "",
+                "SEED_ADMIN_PASSWORD": "",
+                "SEED_PARTICIPANT_PASSWORD": "",
+            },
+        ):
+            seed(con)
+
+            organizations = con.execute(
+                """SELECT COUNT(*) FROM organizations
+                WHERE contact_email LIKE 'organizer%@example.com'"""
+            ).fetchone()[0]
+            organizer_accounts = con.execute(
+                """SELECT COUNT(*) FROM users u
+                JOIN organizations o ON o.id=u.organization_id
+                WHERE u.role='organization'
+                AND u.email LIKE 'organizer%@example.com'
+                AND o.contact_email=u.email"""
+            ).fetchone()[0]
+            hosted_seminars = con.execute(
+                """SELECT COUNT(*) FROM seminars s
+                JOIN organizations o ON o.id=s.organization_id
+                WHERE o.contact_email LIKE 'organizer%@example.com'"""
+            ).fetchone()[0]
+            future_open_seminars = con.execute(
+                """SELECT COUNT(*) FROM seminars s
+                JOIN organizations o ON o.id=s.organization_id
+                WHERE o.contact_email LIKE 'organizer%@example.com'
+                AND s.active=1 AND s.date>=?""",
+                (date.today().isoformat(),),
+            ).fetchone()[0]
+            organization_password = con.execute(
+                "SELECT password FROM users WHERE email='organizer01@example.com'"
+            ).fetchone()["password"]
+            seed(con)
+            repeat_count = con.execute(
+                """SELECT COUNT(*) FROM seminars s
+                JOIN organizations o ON o.id=s.organization_id
+                WHERE o.contact_email LIKE 'organizer%@example.com'"""
+            ).fetchone()[0]
+        con.close()
+
+        self.assertEqual(organizations, 20)
+        self.assertEqual(organizer_accounts, 20)
+        self.assertEqual(hosted_seminars, 40)
+        self.assertEqual(future_open_seminars, hosted_seminars)
+        self.assertEqual(repeat_count, hosted_seminars)
+        self.assertTrue(check_password_hash(organization_password, "Test1234!"))
 
     def test_seed_renames_the_legacy_local_demo_organization_and_account(self):
         con = connect(":memory:")
@@ -184,7 +284,8 @@ class SeedTests(unittest.TestCase):
             (organization_id,),
         ).fetchone()
         account = con.execute(
-            "SELECT name,email,organization_id FROM users WHERE role='organization'"
+            """SELECT name,email,organization_id FROM users
+            WHERE role='organization' AND email='microsoft.azure@example.com'"""
         ).fetchone()
         seminar_count = con.execute(
             "SELECT COUNT(*) FROM seminars WHERE organization_id=?",
@@ -197,9 +298,9 @@ class SeedTests(unittest.TestCase):
         self.assertEqual(account["name"], "Microsoft Azure (Demo)")
         self.assertEqual(account["email"], "microsoft.azure@example.com")
         self.assertEqual(account["organization_id"], organization_id)
-        self.assertEqual(seminar_count, 1)
+        self.assertEqual(seminar_count, 3)
 
-    def test_seed_does_not_create_demo_organization_on_render(self):
+    def test_seed_creates_azure_organization_on_render(self):
         con = connect(":memory:")
         with patch.dict(
             os.environ,
@@ -210,12 +311,23 @@ class SeedTests(unittest.TestCase):
             },
         ):
             seed(con)
-        organization_user = con.execute(
-            "SELECT id FROM users WHERE role='organization'"
+        demo_account = con.execute(
+            "SELECT password FROM users WHERE email='microsoft.azure@example.com'"
+        ).fetchone()
+        sample_organizers = con.execute(
+            """SELECT COUNT(*) FROM users
+            WHERE role='organization' AND email LIKE 'organizer%@example.com'"""
         ).fetchone()
         con.close()
 
-        self.assertIsNone(organization_user)
+        self.assertIsNotNone(demo_account)
+        self.assertTrue(
+            check_password_hash(
+                demo_account["password"],
+                "private-participant-password",
+            )
+        )
+        self.assertEqual(sample_organizers[0], 20)
 
     def test_seed_adds_source_labeled_philippines_event_references(self):
         con = connect(":memory:")

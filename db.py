@@ -4,10 +4,9 @@ import sqlite3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
- password TEXT NOT NULL, role TEXT NOT NULL,
+ password TEXT NOT NULL, role TEXT NOT NULL, student_member_id TEXT NOT NULL DEFAULT '',
  college TEXT DEFAULT '', created TEXT DEFAULT CURRENT_DATE, active INTEGER NOT NULL DEFAULT 1,
- organization_id INTEGER REFERENCES organizations(id) ON DELETE CASCADE,
- signature_data TEXT NOT NULL DEFAULT '');
+ organization_id INTEGER REFERENCES organizations(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS organizations(
  id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
  status TEXT NOT NULL DEFAULT 'unverified',
@@ -61,8 +60,19 @@ def connect(path):
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
     user_columns = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
+    if "student_member_id" not in user_columns:
+        con.execute(
+            "ALTER TABLE users ADD COLUMN student_member_id TEXT NOT NULL DEFAULT ''"
+        )
     if "student_id" in user_columns:
+        con.execute(
+            """UPDATE users SET student_member_id=trim(student_id)
+            WHERE trim(coalesce(student_member_id,''))=''
+                AND trim(coalesce(student_id,''))<>''"""
+        )
         con.execute("ALTER TABLE users DROP COLUMN student_id")
+    if "signature_data" in user_columns:
+        con.execute("ALTER TABLE users DROP COLUMN signature_data")
     if "active" not in user_columns:
         con.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
     if "organization_id" not in user_columns:
@@ -70,8 +80,6 @@ def connect(path):
             "ALTER TABLE users ADD COLUMN organization_id "
             "INTEGER REFERENCES organizations(id) ON DELETE CASCADE"
         )
-    if "signature_data" not in user_columns:
-        con.execute("ALTER TABLE users ADD COLUMN signature_data TEXT NOT NULL DEFAULT ''")
     con.execute(
         """CREATE UNIQUE INDEX IF NOT EXISTS idx_organization_user
         ON users(organization_id)

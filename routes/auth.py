@@ -5,7 +5,12 @@ from urllib.parse import urlsplit
 from flask import abort, current_app, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from routes.common import absolute_url, page
-from scripts.seed import PASSWORD as SAMPLE_PASSWORD
+from scripts.seed import (
+    DEMO_ORGANIZATION_EMAIL,
+    DEMO_ORGANIZATION_NAME,
+    PASSWORD as SAMPLE_PASSWORD,
+    SAMPLE_ORGANIZATIONS,
+)
 from services.mailer import send_password_setup
 from services.password_setup import (
     allow_password_setup_email,
@@ -33,9 +38,14 @@ DEMO_ACCOUNTS = (
         "email": "participant1@example.com",
     },
     {
-        "label": "Microsoft Azure (Demo)",
+        "label": SAMPLE_ORGANIZATIONS[0][0],
         "role": "organization",
-        "email": "microsoft.azure@example.com",
+        "email": SAMPLE_ORGANIZATIONS[0][2],
+    },
+    {
+        "label": DEMO_ORGANIZATION_NAME,
+        "role": "organization",
+        "email": DEMO_ORGANIZATION_EMAIL,
     },
 )
 

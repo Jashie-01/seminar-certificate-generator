@@ -18,6 +18,46 @@
     </section>
   </div>
 
+  <section class="box dashboard-seminars" aria-labelledby="upcoming-seminars-heading">
+    <div class="dashboard-recent-heading">
+      <h2 id="upcoming-seminars-heading">Upcoming seminars</h2>
+      <div class="dashboard-recent-actions">
+        <a class="btn ghost" href="/seminars">Browse all seminars</a>
+      </div>
+    </div>
+    {% if upcoming_seminars %}
+    <div class="dashboard-seminar-grid">
+      {% for seminar in upcoming_seminars %}
+      <article class="seminar-directory-card dashboard-seminar-card">
+        <div class="seminar-card-heading">
+          <span class="seminar-card-status seminar-card-status--open">Applications open</span>
+          <span class="seminar-card-hours">{{ seminar.hours|int }} hours</span>
+        </div>
+        <h2>{{ seminar.title }}</h2>
+        <p class="seminar-card-host">
+          Hosted by
+          <a href="/organizations/{{ seminar.organization_id }}">{{ seminar.organization_name }}</a>
+        </p>
+        <div class="seminar-card-date">
+          <span>Date and time</span>
+          <time datetime="{{ seminar.date }}{% if seminar.start_time %}T{{ seminar.start_time }}{% endif %}">
+            {{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time|seminar_time }} PHT{% endif %}
+          </time>
+        </div>
+        <div class="seminar-card-actions">
+          <a class="btn" href="/seminars/{{ seminar.id }}/apply">Apply to seminar</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="dashboard-seminars-empty">
+      No upcoming seminars are open for applications right now.
+      <a href="/seminars">Browse the seminar directory</a>.
+    </p>
+    {% endif %}
+  </section>
+
   <section class="box dashboard-recent" aria-labelledby="recent-certificates-heading">
     <div class="dashboard-recent-heading">
       <div>
@@ -43,8 +83,4 @@
   </section>
 </div>
 
-{% endblock %}
-
-{% block scripts %}
-<script src="/static/landing.js" defer></script>
 {% endblock %}

@@ -19,12 +19,24 @@ ROW = {"name": " ana  cruz ", "email": "ANA@x.com"}
 
 class DomainModelTests(unittest.TestCase):
     def test_participant_normalizes_identity_and_exposes_user_values(self):
-        participant = Participant("  ana   cruz ", " ANA@EXAMPLE.COM ", " PSU ")
+        participant = Participant(
+            "  ana   cruz ",
+            " ANA@EXAMPLE.COM ",
+            " PSU ",
+            " PSU-2042 ",
+        )
         self.assertEqual(
             participant.to_user_values(),
-            ("Ana Cruz", "ana@example.com", "PSU"),
+            ("Ana Cruz", "ana@example.com", "PSU", "PSU-2042"),
         )
         self.assertEqual(participant.email_key, "ana@example.com")
+        self.assertEqual(participant.student_member_id, "PSU-2042")
+
+    def test_participant_student_member_id_is_optional_and_bounded(self):
+        participant = Participant("Ana", "ana@example.com")
+        self.assertEqual(participant.student_member_id, "")
+        with self.assertRaises(ValueError):
+            Participant("Ana", "ana@example.com", student_member_id="X" * 101)
 
     def test_participant_requires_name_and_email(self):
         with self.assertRaises(ValueError):

@@ -7,8 +7,17 @@
       <h1>{{ organization.name }}</h1>
       <p>Create seminars, set dates, review applications, record attendance, and issue certificates.</p>
     </div>
-    <a class="btn" href="/organization/seminars/new">Create seminar</a>
+    <a class="btn" href="#seminar-creation">Create seminar</a>
   </div>
+
+  <section class="organization-seminar-create" id="seminar-creation"
+           aria-labelledby="create-seminar-heading">
+    <h2 id="create-seminar-heading">Create seminar</h2>
+    <p>Set the schedule and choose whether participants can apply.</p>
+    {% set seminar = none %}
+    {% set form_action = "/organization/seminars/new" %}
+    {% include "organization/_seminar_form.html" %}
+  </section>
 
   <section class="organization-calendar" aria-labelledby="organization-calendar-heading">
     <div class="organization-calendar-heading">
@@ -35,8 +44,8 @@
             {% for seminar in day.events %}
             <a class="organization-calendar-event"
                href="/organization/seminars/{{ seminar.id }}"
-               title="{{ seminar.title }}{% if seminar.start_time %} at {{ seminar.start_time }} PHT{% endif %}">
-              {% if seminar.start_time %}<small>{{ seminar.start_time }}</small>{% endif %}
+               title="{{ seminar.title }}{% if seminar.start_time %} at {{ seminar.start_time|seminar_time }} PHT{% endif %}">
+              {% if seminar.start_time %}<small>{{ seminar.start_time|seminar_time }}</small>{% endif %}
               <span>{{ seminar.title }}</span>
             </a>
             {% endfor %}
@@ -55,7 +64,7 @@
     <article class="organization-management-card">
       <div>
         <h2>{{ seminar.title }}</h2>
-        <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time }} PHT{% endif %}</p>
+        <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time|seminar_time }} PHT{% endif %}</p>
         <span class="organization-status organization-status--{{ 'verified' if seminar.completed else 'pending' if seminar.active else 'unverified' }}">
           {{ 'Completed' if seminar.completed else 'Accepting applications' if seminar.active else 'Inactive' }}
         </span>
@@ -68,7 +77,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <p>You have not created any seminars yet. Use Create seminar to add an event with its date and time.</p>
+  <p>You have not created any seminars yet. Use the form above to add an event.</p>
   {% endif %}
 </section>
 {% endblock %}

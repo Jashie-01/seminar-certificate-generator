@@ -106,6 +106,34 @@ def init(app):
         )
         return page("organization_directory", organizations=organizations)
 
+    @app.get("/seminars")
+    def seminar_directory():
+        now = datetime.now(PHILIPPINES_TIMEZONE)
+        application_user_id = (
+            g.user["id"]
+            if g.user and g.user["role"] == "participant"
+            else None
+        )
+        seminars = q(
+            """SELECT s.id,s.title,s.date,s.start_time,s.hours,s.active,s.completed,
+                o.id AS organization_id,o.name AS organization_name,
+                a.status AS application_status,
+                CASE WHEN s.active=1 AND s.completed=0 AND
+                    (s.date>? OR (s.date=? AND s.start_time>?))
+                    THEN 1 ELSE 0 END AS accepting_applications
+            FROM seminars s
+            JOIN organizations o ON o.id=s.organization_id
+            LEFT JOIN seminar_applications a
+                ON a.seminar_id=s.id AND a.user_id=?
+            WHERE o.status='verified'
+            ORDER BY accepting_applications DESC,s.date ASC,s.start_time ASC,s.id ASC""",
+            now.date().isoformat(),
+            now.date().isoformat(),
+            now.strftime("%H:%M"),
+            application_user_id,
+        )
+        return page("seminar_directory", seminars=seminars)
+
     @app.get("/organizations/<int:organization_id>")
     def organization_profile(organization_id):
         organization = g.db.execute(
@@ -120,11 +148,21 @@ def init(app):
         if not organization:
             abort(404)
         now = datetime.now(PHILIPPINES_TIMEZONE)
+        application_user_id = (
+            g.user["id"]
+            if g.user and g.user["role"] == "participant"
+            else None
+        )
         seminars = q(
-            """SELECT id,title,date,start_time,hours
-            FROM seminars WHERE organization_id=? AND active=1 AND completed=0
+            """SELECT s.id,s.title,s.date,s.start_time,s.hours,
+                a.status AS application_status
+            FROM seminars s
+            LEFT JOIN seminar_applications a
+                ON a.seminar_id=s.id AND a.user_id=?
+            WHERE s.organization_id=? AND s.active=1 AND s.completed=0
                 AND (date>? OR (date=? AND start_time>?))
-            ORDER BY date,start_time,id""",
+            ORDER BY s.date,s.start_time,s.id""",
+            application_user_id,
             organization_id,
             now.date().isoformat(),
             now.date().isoformat(),

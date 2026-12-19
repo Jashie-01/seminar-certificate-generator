@@ -1,6 +1,6 @@
 """Certificate email through the Brevo web API."""
 
-import base64, binascii, os, re
+import base64, os, re
 from html import escape
 import requests
 from fpdf.errors import FPDFException
@@ -74,7 +74,7 @@ def _email_layout(content):
 def deliver(con, cert_id, sandbox, base_url):
     c = con.execute(
         """SELECT c.code,u.name,u.email,s.title,s.date,s.template,
-        s.signatory1_name,s.signatory1_title,s.signatory2_name,s.signatory2_title,u.signature_data
+        s.signatory1_name,s.signatory1_title,s.signatory2_name,s.signatory2_title
         FROM certificates c
         JOIN users u ON u.id=c.user_id JOIN seminars s ON s.id=c.seminar_id WHERE c.id=?""",
         (cert_id,),
@@ -105,14 +105,12 @@ def deliver(con, cert_id, sandbox, base_url):
                     c["template"],
                     c["email"],
                     signatories=signatories_from_record(c),
-                    participant_signature=c["signature_data"],
                 )
             except (
                 OSError,
                 RuntimeError,
                 ValueError,
                 TypeError,
-                binascii.Error,
                 FPDFException,
             ) as exc:
                 status, reason = "Failed", f"Certificate PDF could not be created: {_delivery_reason(exc)}"

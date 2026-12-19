@@ -5,7 +5,7 @@
   <div class="upload-heading organization-dashboard-heading">
     <div>
       <h1>{{ seminar.title }}</h1>
-      <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time }} PHT{% endif %} · {{ seminar.hours|int }} hours</p>
+      <p>{{ seminar.date }}{% if seminar.start_time %} · {{ seminar.start_time|seminar_time }} PHT{% endif %} · {{ seminar.hours|int }} hours</p>
     </div>
     {% if not seminar.completed %}
     <a class="btn" href="/organization/seminars/{{ seminar.id }}/edit">Edit seminar</a>
@@ -59,6 +59,7 @@
         <div class="organization-applicant-copy">
           <h3>{{ application.name }}</h3>
           <p><a href="mailto:{{ application.email }}">{{ application.email }}</a></p>
+          <p>Student/Member ID: {{ application.student_member_id or 'Not provided' }}</p>
           <span class="organization-status organization-status--{{ 'pending' if application.status == 'pending' else 'verified' if application.status == 'approved' else 'rejected' }}">
             {{ application.status|title }}
           </span>

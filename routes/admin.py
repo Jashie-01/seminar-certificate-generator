@@ -377,14 +377,16 @@ def init(app):
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         college = request.form.get("college", "").strip()
+        student_member_id = request.form.get("student_member_id", "").strip()
         seminar_id = request.form.get("seminar_id", "").strip()
 
         if (
             len(name) > 120
             or len(email) > 254
             or len(college) > 120
+            or len(student_member_id) > 100
         ):
-            flash("Name, email, or organization is too long.")
+            flash("Name, email, organization, or student/member ID is too long.")
             return redirect("/admin/organizations")
         if not seminar_id or not q("SELECT id FROM seminars WHERE id=?", seminar_id):
             flash("Choose a seminar before adding a participant.")
@@ -395,8 +397,8 @@ def init(app):
 
         csv_file = io.StringIO(newline="")
         writer = csv.writer(csv_file)
-        writer.writerow(("name", "email", "organization"))
-        writer.writerow((name, email, college))
+        writer.writerow(("name", "email", "organization", "student_member_id"))
+        writer.writerow((name, email, college, student_member_id))
         try:
             log = run_pipeline(g.db, csv_file.getvalue(), int(seminar_id))
         except PipelineError as exc:

@@ -446,7 +446,8 @@ def init(app):
         )
         applications = q(
             """SELECT a.id,a.status,a.attended,a.applied_at,
-                u.name,u.email,s.id AS seminar_id,s.title AS seminar_title,
+                u.name,u.email,u.student_member_id,
+                s.id AS seminar_id,s.title AS seminar_title,
                 s.completed,
                 CASE WHEN cr.id IS NULL OR cr.status='sent' THEN c.code END
                     AS certificate_code
@@ -476,7 +477,8 @@ def init(app):
         organization_id = g.organization["id"]
         application = g.db.execute(
             """SELECT a.id,a.status,a.attended,a.applied_at,
-                u.id AS participant_id,u.name,u.email,u.college,u.created,
+                u.id AS participant_id,u.name,u.email,u.college,
+                u.student_member_id,u.created,
                 s.id AS seminar_id,s.title AS seminar_title,s.date AS seminar_date,
                 o.name AS organization_name
             FROM seminar_applications a
@@ -519,7 +521,7 @@ def init(app):
         certificate = g.db.execute(
             """SELECT c.code,u.name,u.email,s.title,s.date,s.template,
                 s.signatory1_name,s.signatory1_title,
-                s.signatory2_name,s.signatory2_title,u.signature_data
+                s.signatory2_name,s.signatory2_title
             FROM certificates c
             JOIN users u ON u.id=c.user_id
             JOIN seminars s ON s.id=c.seminar_id
@@ -546,7 +548,6 @@ def init(app):
                 certificate["template"],
                 certificate["email"],
                 signatories=signatories_from_record(certificate),
-                participant_signature=certificate["signature_data"],
             ),
             mimetype="application/pdf",
         )
@@ -563,7 +564,7 @@ def init(app):
                 values = _parse_organization_seminar(request.form)
             except ValueError as exc:
                 flash(str(exc))
-                return redirect("/organization/seminars/new")
+                return redirect(url_for("organization_dashboard") + "#seminar-creation")
             g.db.execute(
                 """INSERT INTO seminars(
                     title,date,hours,start_time,active,organization_id
@@ -573,14 +574,14 @@ def init(app):
             g.db.commit()
             flash("Seminar created.")
             return redirect("/organization/dashboard")
-        return page("organization_seminar_form", seminar=None)
+        return redirect(url_for("organization_dashboard") + "#seminar-creation")
 
     @app.route("/organization/seminars/<int:seminar_id>", methods=["GET"])
     @organization_only
     def organization_seminar(seminar_id):
         seminar = _owned_seminar(seminar_id)
         applications = q(
-            """SELECT a.*,u.name,u.email,
+            """SELECT a.*,u.name,u.email,u.student_member_id,
                 CASE WHEN cr.id IS NULL OR cr.status='sent' THEN c.code END
                     AS certificate_code
             FROM seminar_applications a
@@ -604,7 +605,8 @@ def init(app):
     def organization_completed_csv(seminar_id):
         seminar = _owned_seminar(seminar_id)
         rows = q(
-            """SELECT u.name,u.email,u.college AS organization
+            """SELECT u.name,u.email,u.student_member_id,
+                u.college AS organization
             FROM seminar_applications a
             JOIN users u ON u.id=a.user_id
             WHERE a.seminar_id=? AND a.status='approved' AND a.attended=1
@@ -612,12 +614,16 @@ def init(app):
             seminar_id,
         )
         output = io.StringIO()
-        writer = csv.DictWriter(output, fieldnames=["name", "email", "organization"])
+        writer = csv.DictWriter(
+            output,
+            fieldnames=["name", "email", "student_member_id", "organization"],
+        )
         writer.writeheader()
         writer.writerows(
             {
                 "name": row["name"],
                 "email": row["email"],
+                "student_member_id": row["student_member_id"] or "",
                 "organization": row["organization"] or "",
             }
             for row in rows
@@ -757,8 +763,6 @@ def init(app):
     @app.route("/seminars/<int:seminar_id>/apply", methods=["GET", "POST"])
     def apply_to_seminar(seminar_id):
         seminar = _open_seminar(seminar_id)
-        if not seminar:
-            abort(404)
         if g.user and g.user["role"] != "participant":
             abort(403)
         existing_application = None
@@ -768,6 +772,18 @@ def init(app):
                 WHERE seminar_id=? AND user_id=?""",
                 (seminar_id, g.user["id"]),
             ).fetchone()
+        if not seminar and not existing_application:
+            abort(404)
+        if not seminar:
+            seminar = g.db.execute(
+                """SELECT s.*,o.name AS organization_name
+                FROM seminars s
+                JOIN organizations o ON o.id=s.organization_id
+                WHERE s.id=? AND o.status='verified'""",
+                (seminar_id,),
+            ).fetchone()
+            if not seminar:
+                abort(404)
         if request.method == "GET":
             return page(
                 "seminar_application",
@@ -778,6 +794,7 @@ def init(app):
             flash("You have already applied to this seminar.")
             return redirect(url_for("apply_to_seminar", seminar_id=seminar_id))
 
+        new_user = False
         if g.user:
             user_id = g.user["id"]
         else:
@@ -785,14 +802,19 @@ def init(app):
             email = request.form.get("email", "").strip().lower()
             password = request.form.get("password", "")
             confirm_password = request.form.get("confirm_password", "")
+            student_member_id = request.form.get("student_member_id", "").strip()
             if (
                 not name
                 or len(name) > 120
                 or len(email) > 254
                 or not EMAIL_PATTERN.fullmatch(email)
                 or not 8 <= len(password) <= 128
+                or len(student_member_id) > 100
             ):
-                flash("Enter a name, valid email, and password between 8 and 128 characters.")
+                flash(
+                    "Enter a name, valid email, password between 8 and 128 characters, "
+                    "and a student/member ID of 100 characters or fewer."
+                )
                 return redirect(url_for("apply_to_seminar", seminar_id=seminar_id))
             if password != confirm_password:
                 flash("The passwords do not match.")
@@ -804,38 +826,36 @@ def init(app):
                 return redirect(
                     url_for("login_page", next=request.path)
                 )
-            flash(
-                "Create your participant signature in Profile before applying.",
-                "signature_required",
-            )
-            session["pending_seminar_application"] = seminar_id
             try:
                 cursor = g.db.execute(
-                    """INSERT INTO users(name,email,password,role)
-                    VALUES(?,?,?,'participant')""",
-                    (name, email, generate_password_hash(password)),
+                    """INSERT INTO users(
+                        name,email,password,role,student_member_id
+                    ) VALUES(?,?,?,'participant',?)""",
+                    (
+                        name,
+                        email,
+                        generate_password_hash(password),
+                        student_member_id,
+                    ),
                 )
                 user_id = cursor.lastrowid
-                g.db.commit()
             except sqlite3.IntegrityError:
                 g.db.rollback()
                 flash("Your account or application could not be created. Please try again.")
                 return redirect(url_for("apply_to_seminar", seminar_id=seminar_id))
-            session["uid"] = user_id
-            return redirect(url_for("profile") + "#participant-signature")
+            new_user = True
 
-        if not (g.user["signature_data"] or "").strip():
-            session["pending_seminar_application"] = seminar_id
-            flash(
-                "Add your participant signature before applying.",
-                "signature_required",
+        try:
+            g.db.execute(
+                "INSERT INTO seminar_applications(seminar_id,user_id) VALUES(?,?)",
+                (seminar_id, user_id),
             )
-            return redirect(url_for("profile") + "#participant-signature")
-
-        g.db.execute(
-            "INSERT INTO seminar_applications(seminar_id,user_id) VALUES(?,?)",
-            (seminar_id, user_id),
-        )
-        g.db.commit()
+            g.db.commit()
+        except sqlite3.IntegrityError:
+            g.db.rollback()
+            flash("Your account or application could not be created. Please try again.")
+            return redirect(url_for("apply_to_seminar", seminar_id=seminar_id))
+        if new_user:
+            session["uid"] = user_id
         flash("Your application was submitted to the organization for review.")
         return redirect(url_for("apply_to_seminar", seminar_id=seminar_id))

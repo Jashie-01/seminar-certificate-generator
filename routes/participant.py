@@ -3,12 +3,12 @@
 import os
 import re
 import sqlite3
-from datetime import date
-from flask import Response, abort, flash, g, redirect, request, session, url_for
+from datetime import date, datetime
+from flask import Response, abort, flash, g, redirect, request, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 from services.certificate import make_pdf, signatories_from_record
-from routes.common import CERTS, q, page
+from routes.common import CERTS, PHILIPPINES_TIMEZONE, q, page
 
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
@@ -51,11 +51,31 @@ def init(app):
         if g.user["role"] == "organization":
             return redirect("/organization/dashboard")
         certs = certificates_for_user(g.user["id"])
+        now = datetime.now(PHILIPPINES_TIMEZONE)
+        upcoming_seminars = q(
+            """SELECT s.id,s.title,s.date,s.start_time,s.hours,
+                o.id AS organization_id,o.name AS organization_name
+            FROM seminars s
+            JOIN organizations o ON o.id=s.organization_id
+            WHERE s.active=1 AND s.completed=0 AND o.status='verified'
+                AND (s.date>? OR (s.date=? AND s.start_time>?))
+                AND NOT EXISTS (
+                    SELECT 1 FROM seminar_applications a
+                    WHERE a.seminar_id=s.id AND a.user_id=?
+                )
+            ORDER BY s.date,s.start_time,s.id
+            LIMIT 3""",
+            now.date().isoformat(),
+            now.date().isoformat(),
+            now.strftime("%H:%M"),
+            g.user["id"],
+        )
         return page(
             "dashboard",
             certs=certs,
             recent_certs=certs[:3],
             hours=sum(c["hours"] for c in certs),
+            upcoming_seminars=upcoming_seminars,
         )
 
     @app.get("/certificates")
@@ -65,6 +85,25 @@ def init(app):
         if g.user["role"] != "participant":
             abort(403)
         return page("certificates", certs=certificates_for_user(g.user["id"]))
+
+    @app.get("/applications")
+    def my_applications():
+        if not g.user:
+            return redirect("/login")
+        if g.user["role"] != "participant":
+            abort(403)
+        applications = q(
+            """SELECT a.status,a.applied_at,s.id AS seminar_id,s.title,s.date,
+                s.start_time,s.hours,o.id AS organization_id,
+                o.name AS organization_name
+            FROM seminar_applications a
+            JOIN seminars s ON s.id=a.seminar_id
+            LEFT JOIN organizations o ON o.id=s.organization_id
+            WHERE a.user_id=?
+            ORDER BY a.applied_at DESC,a.id DESC""",
+            g.user["id"],
+        )
+        return page("applications", applications=applications)
 
     @app.route("/profile", methods=["GET", "POST"])
     def profile():
@@ -77,15 +116,22 @@ def init(app):
                 request.form.get(key, "").strip()
                 for key in ("name", "email", "college")
             )
+            student_member_id = request.form.get("student_member_id", "").strip()
             email = email.lower()
             if (not name or len(name) > 120 or len(email) > 254
-                    or not EMAIL_PATTERN.fullmatch(email) or len(college) > 160):
-                flash("Enter a name and valid email. Keep your details within the field limits.", "error")
+                    or not EMAIL_PATTERN.fullmatch(email) or len(college) > 160
+                    or len(student_member_id) > 100):
+                flash(
+                    "Check your name and email. Organization is limited to 160 "
+                    "characters and Student/Member ID to 100.",
+                    "error",
+                )
                 return redirect("/profile")
             try:
                 g.db.execute(
-                    "UPDATE users SET name=?,email=?,college=? WHERE id=?",
-                    (name, email, college, g.user["id"]),
+                    """UPDATE users SET name=?,email=?,college=?,
+                    student_member_id=? WHERE id=?""",
+                    (name, email, college, student_member_id, g.user["id"]),
                 )
                 g.db.commit()
             except sqlite3.IntegrityError:
@@ -95,33 +141,6 @@ def init(app):
             flash("Your profile has been updated.", "success")
             return redirect("/profile")
         return page("profile")
-
-    @app.post("/profile/signature")
-    def save_signature():
-        if not g.user:
-            return redirect("/login")
-        if g.user["role"] != "participant":
-            abort(403)
-        signature_data = request.form.get("signature_data", "").strip()
-        if not signature_data:
-            flash("Draw a signature before saving.", "error")
-            return redirect("/profile")
-        if not signature_data.startswith("data:image/png;base64,"):
-            flash("The signature could not be read.", "error")
-            return redirect("/profile")
-        if len(signature_data) > 1_000_000:
-            flash("The signature is too large.", "error")
-            return redirect("/profile")
-        g.db.execute(
-            "UPDATE users SET signature_data=? WHERE id=?",
-            (signature_data, g.user["id"]),
-        )
-        g.db.commit()
-        pending_seminar = session.pop("pending_seminar_application", None)
-        flash("Your participant signature has been saved.", "success")
-        if pending_seminar:
-            return redirect(url_for("apply_to_seminar", seminar_id=pending_seminar))
-        return redirect("/profile")
 
     @app.post("/profile/password")
     def change_password():
@@ -233,7 +252,6 @@ def init(app):
                 cert["template"],
                 cert["email"],
                 signatories=signatories_from_record(cert),
-                participant_signature=cert["signature_data"],
             ),
             mimetype="application/pdf",
         )

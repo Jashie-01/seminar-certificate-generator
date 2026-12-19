@@ -1,4 +1,4 @@
-name,email
+name,email,student_member_id
 Test Person 1,person1@example.com
 Test Person 2,person2@example.com
 Test Person 3,person3@example.com

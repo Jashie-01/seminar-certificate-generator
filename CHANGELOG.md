@@ -7,6 +7,10 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Added
 
+- Added Microsoft Azure (Demo) as a seeded organizer account in local and deployed environments.
+- Added seeded participant applications for Azure's historical seminars and tests for organizer-owned sample records.
+- Added a participant My Applications page to review seminar applications and track their status.
+- Added regression checks to ensure the shared navigation script loads once on public and participant pages.
 - Added a circular Back to top control to the landing, Architecture, and Compare pages and the standalone Architecture document.
 - Added Participant and Certificate domain models, six logged pipeline stages, and public Architecture and Compare pages.
 - Added API authentication status handling and focused model, stage, API, and pipeline error tests.
@@ -48,6 +52,10 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Changed
 
+- Moved seminar creation into the organization Events page and redirected the old create-page URL to the embedded form.
+- Assigned the existing sample seminars, certificates, and delivery logs to Azure, marking historical seminars completed.
+- Read the Azure demo-login details from seed data instead of duplicating them in the authentication route.
+- Standardized participant profile and verification cards, and aligned public application forms with a responsive field layout.
 - Updated the README, Compare page, test summary, and engineered test screenshot to the latest 83-test passing run.
 - Replaced the README and Compare page test screenshots and test-results summary with the team's latest 82-test passing run.
 - Removed the run date from the test-results summary and aligned README test instructions with its concise format.
@@ -119,6 +127,7 @@ Keep entries concise and mention relevant tests when applicable.
 
 ### Fixed
 
+- Fixed public mobile navigation on pages that omitted its script by loading it once from the shared base template.
 - Fixed UTF-8 bytes handling and made participant verification-card tests class-order independent.
 - Made certificate PDF links download in the browser with a sanitized seminar-based filename.
 - Made the signed-in user's name and role visible in the light header.

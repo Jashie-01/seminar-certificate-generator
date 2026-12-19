@@ -3,29 +3,33 @@
 {% block content %}
 <section class="organization-public-page" aria-labelledby="organization-application-heading">
   <div class="organization-application-card">
-    <div class="section-heading">
+    <div class="public-form-heading">
       <h1 id="organization-application-heading">Apply for organization verification</h1>
       <p>Submit your organization for review. After approval, the contact email receives a secure link to set up the organization account.</p>
     </div>
-    <form method="post" action="/organizations/apply" class="organization-application-form">
+    <form method="post" action="/organizations/apply" class="public-form-grid organization-application-form">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
-      <label class="field-label" for="application-organization-name">Organization name</label>
-      <input id="application-organization-name" name="name" maxlength="160" required>
-
-      <label class="field-label" for="application-contact-name">Your name</label>
-      <input id="application-contact-name" name="contact_name" maxlength="120" autocomplete="name" required>
-
-      <label class="field-label" for="application-contact-email">Work email</label>
-      <input id="application-contact-email" type="email" name="contact_email" maxlength="254" autocomplete="email" required>
-
-      <label class="field-label" for="application-website">Official website</label>
-      <input id="application-website" type="url" name="website" maxlength="300" placeholder="https://example.org">
-
-      <label class="field-label" for="application-evidence">How can we verify your organization?</label>
-      <textarea id="application-evidence" name="application" maxlength="1000" rows="4" required></textarea>
-      <small>Include relevant public links or details. Do not send passwords or private credentials.</small>
-
-      <button type="submit">Submit for review</button>
+      <label class="field-label public-form-field" for="application-organization-name">Organization name
+        <input id="application-organization-name" name="name" maxlength="160" required>
+      </label>
+      <label class="field-label public-form-field" for="application-contact-name">Your name
+        <input id="application-contact-name" name="contact_name" maxlength="120" autocomplete="name" required>
+      </label>
+      <label class="field-label public-form-field" for="application-contact-email">Work email
+        <input id="application-contact-email" type="email" name="contact_email" maxlength="254" autocomplete="email" required>
+      </label>
+      <label class="field-label public-form-field" for="application-website">Official website
+        <input id="application-website" type="url" name="website" maxlength="300" placeholder="https://example.org">
+      </label>
+      <div class="public-form-field public-form-field--wide">
+        <label class="field-label" for="application-evidence">How can we verify your organization?
+          <textarea id="application-evidence" name="application" maxlength="1000" rows="4" required></textarea>
+        </label>
+        <small class="public-form-help">Include relevant public links or details. Do not send passwords or private credentials.</small>
+      </div>
+      <div class="public-form-actions">
+        <button type="submit">Submit for review</button>
+      </div>
     </form>
   </div>
 </section>

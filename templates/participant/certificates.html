@@ -1,63 +1,92 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="dashboard-stack">
-  <section class="box dashboard-certificates certificates-page" id="certs" aria-labelledby="certificates-heading">
-    <div class="certificates-heading">
-      <div>
-        <h1 id="certificates-heading">My certificates</h1>
-        <p>Preview and download certificates issued for your seminars.</p>
-      </div>
-      <small>{{ certs|length }} issued</small>
+<section class="box participant-page-card dashboard-certificates certificates-page"
+         id="certs" aria-labelledby="certificates-heading">
+  <div class="certificates-heading directory-page-heading">
+    <h1 id="certificates-heading">My certificates</h1>
+  </div>
+  {% if certs %}
+  {% set certificate_hosts = certs|map(attribute='host_organization')|select|unique|list %}
+  <div data-live-search-list data-search-label="certificates">
+    <div class="directory-search-controls">
+      <input type="search" data-live-search-input
+             placeholder="Search certificates, seminars, or codes"
+             aria-label="Search certificates by seminar, organization, or code"
+             aria-describedby="certificate-search-status">
+      {% if certificate_hosts|length > 1 %}
+      <select data-live-search-filter="organization"
+              aria-label="Filter certificates by organization"
+              aria-describedby="certificate-search-status">
+        <option value="">All organizations</option>
+        {% for host in certificate_hosts %}
+        <option value="{{ host }}">{{ host }}</option>
+        {% endfor %}
+      </select>
+      {% endif %}
     </div>
-    {% for c in certs %}
-    <article class="certificate-item" data-count="{% if c.signatory2_name %}2{% elif c.signatory1_name %}1{% else %}0{% endif %}">
-      <button class="certificate-preview-trigger" type="button"
-              data-modal-open="certificate-preview-{{ loop.index }}"
-              aria-label="Preview certificate for {{ c.title }}">
-        <span class="thumb certificate-thumb">CERTIFICATE</span>
-      </button>
-      <div class="certificate-details">
-        <h3>{{ c.title }}</h3>
-        {% if c.host_organization %}
-        <small>{{ c.host_organization }}</small>
-        {% endif %}
-        <small>Issued {{ c.date }} · {{ c.hours|int }} hours</small>
-        <p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
-        {% if c.signatory1_name %}
-        <p class="certificate-signatories">
-          <span>{{ c.signatory1_name }} — {{ c.signatory1_title }}</span>
-          {% if c.signatory2_name %}
-          <span>{{ c.signatory2_name }} — {{ c.signatory2_title }}</span>
+    <p id="certificate-search-status" class="directory-search-status"
+       data-live-search-status aria-live="polite">
+      Showing {{ certs|length }} of {{ certs|length }} certificates
+    </p>
+    <div class="certificate-results-list directory-results-scroll" role="region"
+         aria-label="Certificate cards" tabindex="0">
+      {% for c in certs %}
+      <article class="certificate-item" data-live-search-item
+               data-search="{{ c.title }} {{ c.host_organization or '' }} {{ c.code }}"
+               data-organization="{{ c.host_organization or '' }}"
+               data-count="{% if c.signatory2_name %}2{% elif c.signatory1_name %}1{% else %}0{% endif %}">
+        <button class="certificate-preview-trigger" type="button"
+                data-modal-open="certificate-preview-{{ loop.index }}"
+                aria-label="Preview certificate for {{ c.title }}">
+          <span class="thumb certificate-thumb">CERTIFICATE</span>
+        </button>
+        <div class="certificate-details">
+          <h3>{{ c.title }}</h3>
+          {% if c.host_organization %}
+          <small>{{ c.host_organization }}</small>
           {% endif %}
-        </p>
-        {% endif %}
-      </div>
-      <div class="certificate-actions">
-        <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="{{ c.download_filename }}">Download PDF</a>
-        <a class="btn certificate-verify-button" href="/verify?code={{ c.code }}#verify">View verification link</a>
-      </div>
-    </article>
-    <dialog class="app-modal certificate-preview-dialog" id="certificate-preview-{{ loop.index }}"
-            aria-label="Preview of the issued certificate for {{ c.title }}">
-      <div class="certificate-preview-shell">
-        <button class="app-modal-close certificate-preview-close" type="button"
-                data-modal-close aria-label="Exit certificate preview">&times;</button>
-        <div class="certificate-preview-stage">
-          <iframe class="certificate-preview-pdf"
-                  data-lazy-src="/certificates/{{ c.code }}/preview#zoom=page-fit"
-                  title="Issued certificate for {{ c.title }}"
-                  loading="lazy"></iframe>
+          <small>Issued {{ c.date }} · {{ c.hours|int }} hours</small>
+          <p>Code: <code>{{ c.code }}</code> <span class="pill ok">Verified / Active</span></p>
+          {% if c.signatory1_name %}
+          <p class="certificate-signatories">
+            <span>{{ c.signatory1_name }} — {{ c.signatory1_title }}</span>
+            {% if c.signatory2_name %}
+            <span>{{ c.signatory2_name }} — {{ c.signatory2_title }}</span>
+            {% endif %}
+          </p>
+          {% endif %}
         </div>
-      </div>
-    </dialog>
-    {% else %}
-    <p>No certificates yet. They appear after an organizer issues them.</p>
-    {% endfor %}
-  </section>
-</div>
+        <div class="certificate-actions">
+          <a class="btn ghost" href="/certificates/{{ c.code }}.pdf" download="{{ c.download_filename }}">Download PDF</a>
+          <a class="btn certificate-verify-button" href="/verify?code={{ c.code }}#verify">View verification link</a>
+        </div>
+      </article>
+      <dialog class="app-modal certificate-preview-dialog" id="certificate-preview-{{ loop.index }}"
+              aria-label="Preview of the issued certificate for {{ c.title }}">
+        <div class="certificate-preview-shell">
+          <button class="app-modal-close certificate-preview-close" type="button"
+                  data-modal-close aria-label="Exit certificate preview">&times;</button>
+          <div class="certificate-preview-stage">
+            <iframe class="certificate-preview-pdf"
+                    data-lazy-src="/certificates/{{ c.code }}/preview#zoom=page-fit"
+                    title="Issued certificate for {{ c.title }}"
+                    loading="lazy"></iframe>
+          </div>
+        </div>
+      </dialog>
+      {% endfor %}
+    </div>
+    <p class="organization-empty directory-search-empty" data-live-search-empty hidden>
+      No certificates match your search or filters.
+    </p>
+  </div>
+  {% else %}
+  <p>No certificates yet. They appear after an organizer issues them.</p>
+  {% endif %}
+</section>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/landing.js" defer></script>
 <script src="/static/js/modal.js" defer></script>
+<script src="/static/js/directory-search.js" defer></script>
 {% endblock %}

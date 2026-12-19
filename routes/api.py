@@ -116,7 +116,7 @@ def init(app):
         if g.user["role"] != "admin":
             return jsonify(error="Admin login required"), 403
         rows = q(
-            """SELECT id,name,email,college,role,active,created
+            """SELECT id,name,email,student_member_id,college,role,active,created
             FROM users WHERE role='participant' ORDER BY id"""
         )
         return jsonify([dict(row) for row in rows])

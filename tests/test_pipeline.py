@@ -39,6 +39,22 @@ class StageTests(unittest.TestCase):
         with self.assertRaises(InvalidRowError):
             stage.check({"name": "A", "email": "bad"})
 
+    def test_validate_rejects_student_member_ids_over_limit(self):
+        stage = Validate()
+        self.assertEqual(
+            stage.run(
+                [
+                    {
+                        "name": "Member",
+                        "email": "member@example.com",
+                        "student_member_id": "X" * 101,
+                    }
+                ]
+            ),
+            [],
+        )
+        self.assertIn("student/member ID is too long", stage.errors[0])
+
     def test_validate_accepts_empty_input(self):
         self.assertEqual(Validate().run([]), [])
 
@@ -47,9 +63,13 @@ class StageTests(unittest.TestCase):
         self.assertEqual(len(participants), 1)
         self.assertEqual(
             participants[0].to_user_values(),
-            ("Ana Cruz", "ana@x.com", ""),
+            ("Ana Cruz", "ana@x.com", "", ""),
         )
         self.assertEqual(participants[0].email_key, "ana@x.com")
+        imported = Clean().run(
+            [{"name": "Member", "email": "member@example.com", "student_id": "M-12"}]
+        )[0]
+        self.assertEqual(imported.student_member_id, "M-12")
 
     def test_clean_rejects_malformed_rows(self):
         with self.assertRaises(InvalidRowError):
@@ -75,8 +95,14 @@ class StageTests(unittest.TestCase):
     def test_store_persists_certificate_models(self):
         con = connect(":memory:")
         seed(con)
-        certificates = Process(1).run(Clean().run([ROW]))
+        participant = dict(ROW, student_member_id="PSU-2042")
+        certificates = Process(1).run(Clean().run([participant]))
         self.assertEqual(len(Store(con, 1).run(certificates)), 1)
+        stored = con.execute(
+            "SELECT student_member_id FROM users WHERE email=?",
+            ("ana@x.com",),
+        ).fetchone()
+        self.assertEqual(stored["student_member_id"], "PSU-2042")
         con.close()
 
     def test_store_rejects_unprocessed_records(self):

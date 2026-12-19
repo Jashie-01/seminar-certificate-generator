@@ -60,6 +60,25 @@
   box-shadow: 0 4px 18px rgba(15, 23, 42, .045);
 }
 
+.landing-page .participant-page-card,
+.landing-page .public-seminar-application,
+.landing-page .dashboard-certificates,
+.landing-page .dashboard-stack,
+.landing-page .participant-profile-stack,
+.landing-page .verified-organization-profile,
+.landing-page .participant-verification-card {
+  font-family: Inter, Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.landing-page .verified-organization-profile h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.25;
+}
+
 .landing-page .box h2 {
   color: var(--landing-ink);
   font-size: 1.3rem;
@@ -110,15 +129,25 @@
   font-weight: 600;
 }
 
-.verified-badge {
-  display: inline-block;
-  padding: .3rem .65rem;
-  border: 1px solid #86efac;
-  border-radius: 999px;
-  background: #dcfce7;
-  color: #166534;
-  font-size: .82rem;
-  font-weight: 700;
+.verified-check {
+  display: inline-flex;
+  width: 1.15em;
+  height: 1.15em;
+  flex: 0 0 1.15em;
+  align-items: center;
+  justify-content: center;
+  margin-left: .2rem;
+  padding: .16em;
+  border-radius: 50%;
+  background: #0ea5e9;
+  color: #fff;
+  vertical-align: -.12em;
+}
+
+.verified-check svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .organization-public-page {
@@ -126,10 +155,100 @@
   margin: 0 auto;
 }
 
+.organization-profile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .85rem;
+}
+
+.organization-profile-actions .btn {
+  margin: 0;
+  text-decoration: none;
+}
+
+@media (max-width: 520px) {
+  .organization-profile-actions .btn {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+.participant-page-card {
+  width: 100%;
+  margin: 0;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.directory-search-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: .35rem;
+}
+
+.directory-search-controls input[type="search"] {
+  flex: 1 1 16rem;
+  min-width: 12rem;
+  width: auto;
+  margin: 0;
+}
+
+.directory-search-controls select {
+  flex: 0 1 14rem;
+  min-width: 12rem;
+  width: auto;
+  margin: 0;
+}
+
+.directory-search-status {
+  margin: 0 0 .75rem;
+  color: var(--landing-muted);
+  font-size: .875rem;
+}
+
+.directory-search-empty {
+  margin: .5rem 0 0;
+}
+
+[data-live-search-item][hidden],
+[data-live-search-empty][hidden] {
+  display: none !important;
+}
+
 .verified-organizations-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
+  align-items: stretch;
+}
+
+.directory-results-scroll {
+  max-height: 68vh;
+  max-height: 68dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding: .25rem .5rem .5rem .25rem;
+}
+
+.directory-results-scroll:focus-visible {
+  outline: 2px solid #2356ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .verified-organizations-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .verified-organizations-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .verified-organization-card,
@@ -151,6 +270,20 @@
   overflow-wrap: anywhere;
 }
 
+.verified-organization-card h2,
+.seminar-directory-card h2,
+.certificate-details h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.verified-organization-card h2 {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+
 .verified-organization-card p,
 .verified-organization-profile p,
 .organization-empty,
@@ -159,9 +292,23 @@
 }
 
 .verified-organization-card .btn {
+  align-self: flex-start;
   display: inline-block;
-  margin-top: .5rem;
+  margin-top: auto;
   text-decoration: none;
+}
+
+.verified-organization-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 1.25rem;
+}
+
+.verified-organization-profile h1 {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
 }
 
 .organization-apply-link {
@@ -169,28 +316,109 @@
 }
 
 .organization-application-card {
-  max-width: 48rem;
+  max-width: none;
   margin: 0 auto;
 }
 
-.organization-application-form {
-  display: grid;
-  gap: .4rem;
+.landing-page .public-seminar-application {
+  padding: clamp(1.25rem, 3vw, 2rem);
 }
 
-.organization-application-form textarea {
+.landing-page .public-form-heading {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--landing-border);
+}
+
+.landing-page .public-form-heading h1 {
+  margin: 0;
+  color: var(--landing-ink);
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.landing-page .public-form-heading p {
+  margin: .55rem 0 0;
+  color: var(--landing-muted);
+}
+
+.landing-page .public-form-intro {
+  margin: 0 0 1rem;
+}
+
+.landing-page .public-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.landing-page .public-form-grid > input[type="hidden"] {
+  display: none;
+}
+
+.landing-page .public-form-grid .public-form-field {
+  min-width: 0;
+  margin: 0;
+}
+
+.landing-page .public-form-grid .public-form-field > .field-label {
+  margin: 0;
+}
+
+.landing-page .public-form-grid input,
+.landing-page .public-form-grid textarea {
   width: 100%;
+  min-width: 0;
+  margin: .4rem 0 0;
+}
+
+.landing-page .public-form-grid textarea {
   resize: vertical;
   font: inherit;
 }
 
-.organization-application-form small {
+.landing-page .public-form-field--wide {
+  grid-column: 1 / -1;
+}
+
+.landing-page .public-form-help {
+  display: block;
+  margin-top: .45rem;
   color: var(--landing-muted);
 }
 
-.organization-application-form button {
-  justify-self: start;
-  margin-top: .75rem;
+.landing-page .public-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  margin-top: .25rem;
+}
+
+.landing-page .public-form-actions button {
+  margin: 0;
+}
+
+.landing-page .public-form-afterword {
+  margin: 1rem 0 0;
+}
+
+@media (max-width: 640px) {
+  .landing-page .public-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-page .public-form-field--wide,
+  .landing-page .public-form-actions {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .landing-page .public-form-actions button {
+    width: 100%;
+  }
 }
 
 .organization-seminars-grid {
@@ -200,6 +428,170 @@
   margin: 1rem 0;
 }
 
+.seminar-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.dashboard-seminar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 520px) {
+  .directory-search-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .directory-search-controls input[type="search"],
+  .directory-search-controls select {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .seminar-directory-grid,
+  .dashboard-seminar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .seminar-directory-grid,
+  .dashboard-seminar-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.seminar-directory-card {
+  display: flex;
+  min-width: 0;
+  min-height: 16rem;
+  flex-direction: column;
+  gap: .85rem;
+  padding: 1.25rem;
+  border: 1px solid var(--landing-border);
+  border-radius: 1rem;
+  background: linear-gradient(160deg, #fff, #f8faff);
+  box-shadow: 0 5px 18px rgba(15, 23, 42, .06);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.seminar-directory-card:hover {
+  transform: translateY(-3px);
+  border-color: #b7c8ff;
+  box-shadow: 0 12px 24px rgba(35, 86, 255, .12);
+}
+
+.seminar-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.seminar-card-status,
+.seminar-card-hours {
+  display: inline-flex;
+  align-items: center;
+  padding: .3rem .65rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.seminar-card-status--open {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.seminar-card-status--pending {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.seminar-card-status--completed,
+.seminar-card-status--closed {
+  border-color: #e2e8f0;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.seminar-card-hours {
+  border-color: #dbe5ff;
+  background: #eff4ff;
+  color: #2356ff;
+  white-space: nowrap;
+}
+
+.seminar-directory-card h2 {
+  margin: .15rem 0 0;
+  color: var(--landing-ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.seminar-directory-card p {
+  margin: 0;
+  color: var(--landing-muted);
+}
+
+.seminar-card-host a {
+  color: #2356ff;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.seminar-card-host a:hover {
+  text-decoration: underline;
+}
+
+.seminar-card-date {
+  display: grid;
+  gap: .25rem;
+  padding: .7rem .8rem;
+  border: 1px solid #e8edf5;
+  border-radius: .75rem;
+  background: rgba(248, 250, 252, .9);
+}
+
+.seminar-card-date span {
+  color: #64748b;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.seminar-card-date time {
+  color: var(--landing-ink);
+  font-weight: 600;
+}
+
+.seminar-card-actions {
+  margin-top: auto;
+  padding-top: .15rem;
+}
+
+.seminar-card-actions .btn {
+  display: block;
+  text-align: center;
+}
+
+.organization-seminar-card h2,
 .organization-seminar-card h3 {
   margin: .25rem 0 .5rem;
   color: var(--landing-ink);
@@ -274,43 +666,15 @@
 
 .landing-page .participant-profile-stack {
   display: grid;
-  max-width: 46rem;
+  max-width: none;
   gap: 1rem;
   margin: 0 auto;
 }
 
 .landing-page .participant-profile {
-  max-width: 46rem;
+  max-width: none;
   margin: 0;
   padding: clamp(1.25rem, 3vw, 2rem);
-}
-
-.landing-page .profile-page-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.landing-page .profile-page-heading h1 {
-  margin: 0;
-  color: var(--landing-ink);
-  font-size: 1.6rem;
-  letter-spacing: -.03em;
-}
-
-.landing-page .profile-page-heading p {
-  margin: .25rem 0 0;
-}
-
-.landing-page .profile-page-heading .profile-eyebrow {
-  margin: 0 0 .25rem;
-  color: var(--a);
-  font-size: .75rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
 }
 
 .landing-page .profile-role {
@@ -393,10 +757,6 @@
   margin-top: 1rem;
 }
 
-.landing-page .participant-signature-actions {
-  gap: .5rem;
-}
-
 .landing-page[data-view="verify"] main > form.box {
   max-width: 42rem;
   margin-right: auto;
@@ -461,6 +821,7 @@
 
 .landing-page .dashboard-summary h2,
 .landing-page .dashboard-certificates h2,
+.landing-page .dashboard-seminars > .dashboard-recent-heading h2,
 .landing-page .dashboard-recent h2 {
   margin: 0 0 1rem;
   color: var(--landing-ink);
@@ -491,6 +852,23 @@
 
 .landing-page .dashboard-recent {
   min-width: 0;
+}
+
+.landing-page .dashboard-seminars {
+  min-width: 0;
+}
+
+.landing-page .dashboard-seminars > .dashboard-recent-heading {
+  margin-bottom: 1rem;
+}
+
+.landing-page .dashboard-seminars .dashboard-recent-heading h2 {
+  margin: 0;
+}
+
+.landing-page .dashboard-seminars-empty {
+  margin: 0;
+  color: var(--landing-muted);
 }
 
 .landing-page .dashboard-recent-heading {
@@ -535,50 +913,13 @@
   margin-top: .2rem;
 }
 
-.landing-page .participant-verification-card h1 {
-  margin: 0;
-  color: var(--landing-ink);
-  font-size: 1.6rem;
-}
-
-.landing-page .participant-verification-card > p {
-  margin: .25rem 0 1.25rem;
-  color: var(--landing-muted);
-}
-
-.landing-page .certificates-page .certificates-heading h1 {
-  margin: 0;
-  color: var(--landing-ink);
-  font-size: 1.6rem;
-}
-
-.landing-page .certificates-page .certificates-heading {
-  align-items: flex-start;
-}
-
-.landing-page .certificates-page .certificates-heading p {
-  margin: .25rem 0 0;
-  color: var(--landing-muted);
-}
-
-.landing-page .certificates-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.landing-page .certificates-heading h2 {
-  margin-bottom: .35rem;
-}
-
 .landing-page .certificate-item {
   display: grid;
   grid-template-columns: 8rem minmax(0, 1fr) max-content;
   align-items: center;
   gap: 1.2rem;
   margin-top: 1rem;
-  padding: 1.2rem;
+  padding: 1.25rem;
   border-color: var(--landing-border);
   border-radius: .85rem;
 }
@@ -614,8 +955,21 @@
   min-width: 0;
 }
 
+.landing-page .certificate-details small {
+  font-size: .875rem;
+}
+
 .landing-page .certificate-details h3 {
   color: var(--landing-ink);
+}
+
+.certificate-results-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.certificate-results-list .certificate-item {
+  margin-top: 0;
 }
 
 .landing-page .certificate-details p {
@@ -907,6 +1261,10 @@
   margin-bottom: 2rem;
 }
 
+.landing-page[data-view="verify"] .verify-section .section-heading {
+  margin-bottom: 1.25rem;
+}
+
 .landing-page .section-eyebrow {
   margin: 0 0 .45rem;
   color: var(--a);
@@ -931,6 +1289,31 @@
   margin: .75rem 0 0;
   color: var(--landing-muted);
   line-height: 1.7;
+}
+
+.landing-page .participant-page-card > .directory-page-heading {
+  display: flex;
+  max-width: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+}
+
+.landing-page .participant-page-card > .directory-page-heading h1 {
+  margin: 0;
+  color: var(--landing-ink);
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+}
+
+.landing-page .participant-page-card > .directory-page-heading > small {
+  margin-top: .25rem;
+  color: var(--landing-muted);
+  font-size: .875rem;
 }
 
 .landing-page .step-grid {
@@ -1507,29 +1890,6 @@
     font-size: .8rem;
     text-align: center;
     white-space: nowrap;
-  }
-
-  .landing-page .certificates-heading {
-    align-items: flex-start;
-    gap: .5rem;
-  }
-
-  .landing-page .certificates-heading > div {
-    min-width: 0;
-  }
-
-  .landing-page .certificates-page .certificates-heading small {
-    flex: 0 0 auto;
-    margin-top: .2rem;
-    padding: .2rem .45rem;
-    border-radius: 999px;
-    background: #f1f5f9;
-    font-size: .75rem;
-    white-space: nowrap;
-  }
-
-  .landing-page .certificates-page .certificates-heading h1 {
-    font-size: 1.4rem;
   }
 
   .landing-page .certificate-item {
